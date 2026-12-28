@@ -1,24 +1,153 @@
 # ytdlp-go
 
-Собственный yt-dlp на Go, заточенный под **аудио**: скачать дорожку с
-YouTube, при необходимости сконвертировать ffmpeg-ом, положить в `~/Music`.
+[![CI](https://github.com/andrew1284prod/ytdlp-go/actions/workflows/ci.yml/badge.svg)](https://github.com/andrew1284prod/ytdlp-go/actions/workflows/ci.yml)
 
-## Сборка
+**English** | [Русский](#русский)
+
+An audio-only YouTube downloader in Go. It downloads the audio track,
+converts it with ffmpeg when needed, writes title/artist tags and puts the
+file into `~/Music`. Small, opinionated, and deliberately *not* yt-dlp —
+see [Why not yt-dlp](#why-not-yt-dlp).
+
+## Build
+
+Requirements: Go 1.22+ to build. At runtime: `ffmpeg` for conversion
+(not needed for `--audio-format orig`), `yt-dlp` only as an optional
+fallback resolver, `mpv` only for `--play`.
 
 ```sh
+git clone https://github.com/andrew1284prod/ytdlp-go.git
+cd ytdlp-go
 go build -o ytdlp-go .
+# smaller release build (~7 MB instead of ~10 MB):
+go build -ldflags="-s -w" -o ytdlp-go .
 ```
 
-Нужны: `ffmpeg` (конвертация), опционально `yt-dlp` (фолбэк, если нативный
-экстрактор не справился) и `mpv` (только для `--play`).
+Zero third-party Go dependencies: standard library only.
 
-## Использование
+## Usage
+
+```sh
+# download mp3 into ~/Music (the default)
+./ytdlp-go https://www.youtube.com/watch?v=dQw4w9WgXcQ
+
+# keep the source stream as-is, no re-encoding (m4a/opus)
+./ytdlp-go --audio-format orig <url>
+
+# other formats and quality
+./ytdlp-go --audio-format opus --audio-quality 160k <url>
+./ytdlp-go --audio-format flac <url>
+
+# custom directory / filename template
+./ytdlp-go -P ~/Music/rock <url>
+./ytdlp-go -o "%(uploader)s - %(title)s.%(ext)s" <url>
+
+# whole playlist, or just part of it
+./ytdlp-go <playlist-url>
+./ytdlp-go --playlist-items 1-3,5 <playlist-url>
+
+# listen instead of downloading
+./ytdlp-go --play <url>
+```
+
+With no arguments it starts in interactive mode: paste links one per line.
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `--audio-format` | `mp3` (default) \| `m4a` \| `opus` \| `flac` \| `wav` \| `orig` |
+| `--audio-quality` | `0-10` (0 = best) or a bitrate: `320k`, `128k` |
+| `-o, --output` | filename template: `%(title)s`, `%(id)s`, `%(uploader)s`, `%(ext)s`, `%(duration)s`, `%(playlist_index)s` |
+| `-P, --paths` | output directory (default `~/Music`) |
+| `-f, --format` | specific format id (`251`, `140`) or `bestaudio` |
+| `--playlist-items` | range to take, e.g. `1-3,5,7-9` |
+| `--no-playlist` | a single video even if the URL has `list=` |
+| `--overwrite` | overwrite existing files (default: skip) |
+| `--embed-thumbnail` | embed cover art (mp3/m4a/flac) |
+| `--no-embed-metadata` | do not write title/artist tags |
+| `--play` | play via mpv instead of downloading |
+| `-F, --list-formats` | list audio formats |
+| `-g, --get-url` | print only the stream URL (clean stdout, for scripts) |
+| `-j, --dump-json` | track metadata as JSON |
+| `-s, --simulate` | show what would be downloaded |
+| `--native-only` / `--ytdlp-only` / `--auto` | URL source (default `auto`) |
+
+## How it works
+
+1. **Resolve.** The native Innertube extractor asks the player API for a
+   track (VISIONOS client first — its URLs are served at full speed; WEB/IOS
+   answer `UNPLAYABLE`, ANDROID_VR URLs die with 403 after the first MiB).
+   If that fails, it falls back to the `yt-dlp` binary (VISIONOS client
+   first, then yt-dlp's defaults). With `--native-only`, `yt-dlp` is never
+   invoked.
+2. **Download.** In bounded 10 MiB Range chunks, with resume from `.part`
+   and retries. This matters: plain GETs from googlevideo get throttled to
+   a crawl (~100 s for 1.3 MB measured), bounded ranges run at full speed
+   (3.4 MB in ~1 s).
+3. **Convert & shelve.** ffmpeg re-encodes or stream-copies (when the codec
+   already matches), writes metadata tags, and the file lands in `~/Music`
+   with a sanitized template name. Playlists are numbered `001 - Title`.
+
+On some videos the CDN transiently returns 403 for whole format families —
+the tool then walks to the next format, then to the other source.
+
+Exit codes: `0` all ok, `1` something failed, `2` bad flag.
+
+## Why not yt-dlp?
+
+Because this is a different trade-off, not a replacement:
+
+- **Size/runtime:** one static Go binary, 10.1 MiB (6.9 MiB stripped),
+  no Python. yt-dlp is 39.5 MiB as a PyInstaller bundle (31.7 MiB as a
+  Python package, plus the interpreter).
+- **Scope:** YouTube audio only, by design. yt-dlp supports 1000+ sites
+  and every media pipeline imaginable — if you need that, use yt-dlp.
+- **Philosophy:** opinionated defaults (mp3 into `~/Music`, numbered
+  playlists) instead of a universal extractor framework.
+
+The CLI deliberately feels familiar to yt-dlp users (`-o`, `-P`, `-x`,
+`--audio-format`, `--playlist-items`) — inspired by yt-dlp, not affiliated
+with it.
+
+## Disclaimer
+
+Not affiliated with YouTube or the yt-dlp project. Downloading may violate
+the YouTube Terms of Service and copyright holders' rights — use at your
+own risk, only where allowed.
+
+---
+
+## Русский
+
+Аудио-скачивалка с YouTube на Go. Качает аудиодорожку, при необходимости
+конвертирует её ffmpeg-ом, пишет теги title/artist и кладёт файл в
+`~/Music`. Маленькая, с мнением, и намеренно *не* yt-dlp — см.
+[«Почему не yt-dlp»](#почему-не-yt-dlp).
+
+### Сборка
+
+Нужно: Go 1.22+ для сборки. В рантайме: `ffmpeg` для конвертации (не нужен
+при `--audio-format orig`), `yt-dlp` только как опциональный фолбэк,
+`mpv` только для `--play`.
+
+```sh
+git clone https://github.com/andrew1284prod/ytdlp-go.git
+cd ytdlp-go
+go build -o ytdlp-go .
+# компактная релизная сборка (~7 МБ вместо ~10 МБ):
+go build -ldflags="-s -w" -o ytdlp-go .
+```
+
+Внешних Go-зависимостей ноль: только стандартная библиотека.
+
+### Использование
 
 ```sh
 # скачать mp3 в ~/Music (по умолчанию)
 ./ytdlp-go https://www.youtube.com/watch?v=dQw4w9WgXcQ
 
-# без перекодировки: забрать поток как есть (m4a/opus)
+# поток как есть, без перекодировки (m4a/opus)
 ./ytdlp-go --audio-format orig <url>
 
 # другие форматы и качество
@@ -29,17 +158,17 @@ go build -o ytdlp-go .
 ./ytdlp-go -P ~/Music/rock <url>
 ./ytdlp-go -o "%(uploader)s - %(title)s.%(ext)s" <url>
 
-# плейлист целиком, или только часть
+# плейлист целиком или только часть
 ./ytdlp-go <playlist-url>
 ./ytdlp-go --playlist-items 1-3,5 <playlist-url>
 
-# послушать без скачивания
+# послушать вместо скачивания
 ./ytdlp-go --play <url>
 ```
 
 Без аргументов — интерактивный режим: вставляй ссылки по одной на строку.
 
-## Ключи
+### Ключи
 
 | Ключ | Что делает |
 |---|---|
@@ -60,33 +189,44 @@ go build -o ytdlp-go .
 | `-s, --simulate` | показать, что скачалось бы |
 | `--native-only` / `--ytdlp-only` / `--auto` | источник URL (по умолчанию auto) |
 
-## Как устроено
+### Как устроено
 
-- Резолвер по умолчанию: нативный Innertube (клиент VISIONOS первым —
-  у ANDROID_VR googlevideo режет после первого мегабайта, у WEB/IOS
-  `UNPLAYABLE`), при неудаче фолбэк на бинарь `yt-dlp` (в нём сначала
-  visionos, потом дефолтные клиенты).
-- Скачивание — ограниченными Range-чанками по 10 MiB: простые GET
-  googlevideo душит до черепашьей скорости, а с чанками идёт на полном.
-  Есть resume по `.part` и 3 ретрая.
-- На части видео CDN отдаёт транзитные 403 на отдельных семействах
-  форматов — инструмент пробует следующий формат, потом другой источник.
-- Конвертация и теги — своим ffmpeg. Существующие файлы пропускаются.
-- Код выхода: `0` всё ок, `1` что-то не удалось, `2` плохой флаг.
+1. **Резолв.** Нативный Innertube-экстрактор спрашивает player API
+   (клиент VISIONOS первым — его URL отдают на полной скорости; WEB/IOS
+   отвечают `UNPLAYABLE`, URL от ANDROID_VR дохнут с 403 после первого
+   мегабайта). При неудаче — фолбэк на бинарь `yt-dlp` (сначала клиент
+   visionos, потом дефолты yt-dlp). С `--native-only` yt-dlp не вызывается
+   вообще.
+2. **Скачивание.** Ограниченными Range-чанками по 10 MiB, с resume по
+   `.part` и ретраями. Это важно: простые GET с googlevideo душит до
+   черепашьей скорости (~100 с на 1.3 МБ по замеру), а ограниченные
+   диапазоны идут на полном (3.4 МБ примерно за секунду).
+3. **Конвертация и полка.** ffmpeg перекодирует или копирует поток (если
+   кодек уже совпадает), пишет теги, файл падает в `~/Music` с санитизированным
+   именем по шаблону. Плейлисты нумеруются: `001 - Title`.
 
-## English (short)
+На части видео CDN транзиентно отдаёт 403 на целые семейства форматов —
+инструмент тогда пробует следующий формат, потом другой источник.
 
-`ytdlp-go` is a small audio-focused YouTube downloader written in Go
-(stdlib only, no dependencies). It resolves streams natively via the
-Innertube API (VISIONOS client), falls back to the `yt-dlp` binary when
-needed, downloads in bounded 10 MiB range chunks, and converts with
-`ffmpeg`. Build: `go build -o ytdlp-go .`
+Коды выхода: `0` всё ок, `1` что-то не удалось, `2` плохой флаг.
 
-## Дисклеймер
+### Почему не yt-dlp?
 
-Проект **не аффилирован** с YouTube и проектом yt-dlp. Скачивание контента
-может нарушать Условия использования YouTube и права правообладателей —
+Потому что это другой компромисс, а не замена:
+
+- **Размер/рантайм:** один статический Go-бинарь, 10.1 MiB (6.9 MiB
+  стрипнутый), без Python. yt-dlp — 39.5 MiB бандлом PyInstaller
+  (31.7 MiB пакетом, плюс интерпретатор).
+- **Область:** только аудио с YouTube, по дизайну. yt-dlp поддерживает
+  1000+ сайтов и любые медиа-конвейеры — нужно это, берите yt-dlp.
+- **Философия:** мнение по умолчанию (mp3 в `~/Music`, пронумерованные
+  плейлисты) вместо универсального экстракторного фреймворка.
+
+CLI намеренно знаком пользователям yt-dlp (`-o`, `-P`, `-x`,
+`--audio-format`, `--playlist-items`) — вдохновлено yt-dlp, аффилиации нет.
+
+### Дисклеймер
+
+Проект **не аффилирован** с YouTube и проектом yt-dlp. Скачивание может
+нарушать Условия использования YouTube и права правообладателей —
 используйте на свой риск, только там и тогда, где это разрешено.
-
-Not affiliated with YouTube or yt-dlp. Downloading may violate the YouTube
-Terms of Service and copyright holders' rights; use at your own risk.
