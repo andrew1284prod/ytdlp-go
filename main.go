@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -17,29 +16,35 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 type config struct {
-	resolver      string // auto|native|ytdlp
-	play          bool
-	audioFormat   string // mp3|m4a|opus|flac|wav|orig
-	audioQuality  string
-	formatID      string
-	output        string
-	outDir        string
-	noPlaylist    bool
-	playlistItems string
-	overwrite     bool
-	embedThumb    bool
-	embedMetadata bool
-	listFormats   bool
-	getURL        bool
-	dumpJSON      bool
-	simulate      bool
-	showVersion   bool
+	resolver       string // auto|native|ytdlp
+	play           bool
+	audioFormat    string // mp3|m4a|opus|flac|wav|orig
+	audioFormatSet bool
+	audioQuality   string
+	video          bool
+	maxHeight      int
+	maxHeightSet   bool
+	mergeFormat    string // auto|mp4|mkv|webm
+	formatID       string
+	output         string
+	outDir         string
+	noPlaylist     bool
+	playlistItems  string
+	overwrite      bool
+	embedThumb     bool
+	embedMetadata  bool
+	listFormats    bool
+	getURL         bool
+	dumpJSON       bool
+	simulate       bool
+	showVersion    bool
 }
 
 var cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
@@ -64,6 +69,9 @@ type innertubeFormat struct {
 	ContentLength   string `json:"contentLength"`
 	AudioQuality    string `json:"audioQuality"`
 	QualityLabel    string `json:"qualityLabel"`
+	Width           int    `json:"width"`
+	Height          int    `json:"height"`
+	FPS             int    `json:"fps"`
 }
 
 type playerResponse struct {
@@ -152,6 +160,9 @@ type audioFormat struct {
 	VCodec    string `json:"vcodec,omitempty"`
 	ABRbps    int64  `json:"abr_bps,omitempty"`
 	Size      int64  `json:"filesize,omitempty"`
+	Width     int    `json:"width,omitempty"`
+	Height    int    `json:"height,omitempty"`
+	FPS       int    `json:"fps,omitempty"`
 	AudioOnly bool   `json:"audio_only,omitempty"`
 }
 
@@ -190,18 +201,33 @@ func main() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(2)
 	}
+	if err := normalizeMergeFormat(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
+	}
+	if cfg.video && cfg.audioFormatSet {
+		fmt.Fprintln(os.Stderr, "error: --video conflicts with --audio-format (pick --video for video, --audio-format for audio)")
+		os.Exit(2)
+	}
+	if cfg.play && cfg.video {
+		fmt.Fprintln(os.Stderr, "error: --play is audio playback and conflicts with --video")
+		os.Exit(2)
+	}
+	if err := resolveMissingArgs(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
+	}
 
 	if len(inputs) == 0 {
 		fmt.Println("ytdlp-go: paste YouTube URL/video ID/playlist URL (one per line). Ctrl+D to exit.")
-		sc := bufio.NewScanner(os.Stdin)
-		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 		for {
 			fmt.Print("> ")
-			if !sc.Scan() {
+			line, err := readStdinLine()
+			if err != nil {
 				fmt.Println()
 				break
 			}
-			line := strings.TrimSpace(sc.Text())
+			line = strings.TrimSpace(line)
 			if line == "" {
 				continue
 			}
@@ -229,15 +255,25 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("ytdlp-go - audio downloader (own yt-dlp, audio only)")
+	fmt.Println("ytdlp-go - audio-first YouTube downloader (own yt-dlp, in Go)")
 	fmt.Println("usage: ytdlp-go [options] <url|video-id|playlist> ...")
 	fmt.Println("")
-	fmt.Println("download (default): best audio stream -> file, converted with ffmpeg")
-	fmt.Println("  -x, --extract-audio        extract audio (default behaviour)")
-	fmt.Println("  --audio-format FORMAT      mp3 (default)|m4a|opus|flac|wav|orig")
+	fmt.Println("A download type is required: pass --audio-format or --video (with")
+	fmt.Println("--max-height), or run in a terminal and you will be asked to choose")
+	fmt.Println("type/quality. In scripts (stdin not a TTY) a missing type/quality")
+	fmt.Println("argument is an error, exit code 2 - nothing is guessed.")
+	fmt.Println("")
+	fmt.Println("audio download: best audio stream -> file, converted with ffmpeg")
+	fmt.Println("  -x, --extract-audio        audio download, mp3 unless --audio-format given")
+	fmt.Println("  --audio-format FORMAT      mp3|m4a|opus|flac|wav|orig")
 	fmt.Println("                               orig = keep source stream as-is, no re-encode")
 	fmt.Println("  --audio-quality Q          0-10 (0=best) or bitrate, e.g. 320k, 128k")
-	fmt.Println("  -f, --format ID            pick format id (e.g. 251, 140) or bestaudio")
+	fmt.Println("")
+	fmt.Println("video download: bestvideo + bestaudio, merged by ffmpeg (stream copy)")
+	fmt.Println("      --video                download video (merged, not re-encoded by default)")
+	fmt.Println("      --max-height N         max video height in pixels, e.g. 720, 1080 (implies --video)")
+	fmt.Println("      --merge-format FMT     auto|mp4|mkv|webm (default auto, by codecs)")
+	fmt.Println("  -f, --format ID            pick format id (e.g. 251, 140, 137) or bestaudio")
 	fmt.Println("  -o, --output TEMPLATE      output template: %(title)s.%(ext)s, %(id)s, %(uploader)s,")
 	fmt.Println("                               %(duration)s, %(playlist_index)s")
 	fmt.Println("  -P, --paths DIR            output directory (default ~/Music)")
@@ -248,9 +284,9 @@ func printUsage() {
 	fmt.Println("      --playlist-items RANGE items to take, e.g. 1-3,5,7-9")
 	fmt.Println("")
 	fmt.Println("other modes:")
-	fmt.Println("      --play                 play via mpv instead of downloading")
-	fmt.Println("  -F, --list-formats         list audio formats and exit")
-	fmt.Println("  -g, --get-url              print best audio stream URL only")
+	fmt.Println("      --play                 play audio via mpv instead of downloading")
+	fmt.Println("  -F, --list-formats         list formats and exit")
+	fmt.Println("  -g, --get-url              print stream URL(s) only (video mode: video + audio)")
 	fmt.Println("  -j, --dump-json            print track metadata as JSON")
 	fmt.Println("  -s, --simulate             show what would be downloaded")
 	fmt.Println("")
@@ -261,9 +297,10 @@ func printUsage() {
 	fmt.Println("")
 	fmt.Println("No args: interactive mode (paste links, one per line).")
 	fmt.Println("Examples:")
-	fmt.Println("  ytdlp-go https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+	fmt.Println("  ytdlp-go --audio-format mp3 https://www.youtube.com/watch?v=dQw4w9WgXcQ")
 	fmt.Println("  ytdlp-go --audio-format opus --audio-quality 160k <url>")
 	fmt.Println("  ytdlp-go --audio-format orig -P ~/Music/rock <playlist-url>")
+	fmt.Println("  ytdlp-go --video --max-height 720 <url>")
 	fmt.Println("  ytdlp-go --play <url>")
 }
 
@@ -303,16 +340,40 @@ func parseArgs(args []string) (inputs []string, help bool, err error) {
 				cfg.resolver = "ytdlp"
 			case "--play":
 				cfg.play = true
+			case "--video":
+				cfg.video = true
 			case "--extract-audio":
-				// default in download mode; accepted for yt-dlp compatibility
+				// accepted for yt-dlp compatibility; audio is explicit via --audio-format
+				cfg.audioFormatSet = true
 			case "--no-extract":
 				cfg.audioFormat = "orig"
+				cfg.audioFormatSet = true
 			case "--audio-format":
 				v, e := needValue(&i, name, inline, hasInline)
 				if e != nil {
 					return nil, false, e
 				}
 				cfg.audioFormat = v
+				cfg.audioFormatSet = true
+			case "--max-height":
+				v, e := needValue(&i, name, inline, hasInline)
+				if e != nil {
+					return nil, false, e
+				}
+				n, aerr := strconv.Atoi(v)
+				if aerr != nil || n <= 0 {
+					return nil, false, fmt.Errorf("bad --max-height %q (want pixels, e.g. 720)", v)
+				}
+				cfg.maxHeight = n
+				cfg.maxHeightSet = true
+				cfg.video = true
+			case "--merge-format", "--merge-output-format":
+				v, e := needValue(&i, name, inline, hasInline)
+				if e != nil {
+					return nil, false, e
+				}
+				cfg.mergeFormat = v
+				cfg.video = true
 			case "--audio-quality":
 				v, e := needValue(&i, name, inline, hasInline)
 				if e != nil {
@@ -454,6 +515,18 @@ func normalizeAudioFormat() error {
 	return nil
 }
 
+func normalizeMergeFormat() error {
+	switch strings.ToLower(strings.TrimSpace(cfg.mergeFormat)) {
+	case "":
+		cfg.mergeFormat = "auto"
+	case "auto", "mp4", "mkv", "webm":
+		cfg.mergeFormat = strings.ToLower(strings.TrimSpace(cfg.mergeFormat))
+	default:
+		return fmt.Errorf("bad --merge-format %q (want auto|mp4|mkv|webm)", cfg.mergeFormat)
+	}
+	return nil
+}
+
 // audioBitrateKbps returns 0 for "use codec default/VBR".
 func audioBitrateKbps() (int, error) {
 	q := strings.TrimSpace(cfg.audioQuality)
@@ -484,6 +557,169 @@ func audioBitrateKbps() (int, error) {
 		return 0, nil // lossless formats ignore quality
 	}
 	return t[int(f)], nil
+}
+
+// resolveMissingArgs enforces explicit type/quality arguments for
+// downloads. Without them: prompt in a terminal, refuse in scripts
+// (stdin is not a TTY) with a missing-argument error instead of guessing.
+func resolveMissingArgs() error {
+	if cfg.listFormats || cfg.getURL || cfg.dumpJSON || cfg.simulate || cfg.play {
+		return nil
+	}
+	needType := !cfg.video && !cfg.audioFormatSet
+	needHeight := cfg.video && !cfg.maxHeightSet
+	if !needType && !needHeight {
+		return nil
+	}
+	if !stdinIsTTY() {
+		if needType {
+			return errors.New("missing required argument: --audio-format or --video (pass e.g. --audio-format mp3, --audio-format orig, or --video --max-height 720)")
+		}
+		return errors.New("missing required argument: --max-height (pass e.g. --video --max-height 720)")
+	}
+
+	if needType {
+		choice, err := promptChoice("Select download type:", []string{"audio", "video"}, 1)
+		if err != nil {
+			return err
+		}
+		if choice == 2 {
+			cfg.video = true
+			needHeight = true
+		} else {
+			cfg.audioFormatSet = true
+			// cfg.audioFormat still holds the default (mp3) unless the user set it.
+			fchoice, err := promptChoice("Select audio format:", []string{"mp3", "orig (source stream as-is)", "m4a", "opus", "flac", "wav"}, 1)
+			if err != nil {
+				return err
+			}
+			switch fchoice {
+			case 2:
+				cfg.audioFormat = "orig"
+			case 3:
+				cfg.audioFormat = "m4a"
+			case 4:
+				cfg.audioFormat = "opus"
+			case 5:
+				cfg.audioFormat = "flac"
+			case 6:
+				cfg.audioFormat = "wav"
+			default:
+				cfg.audioFormat = "mp3"
+			}
+			if err := normalizeAudioFormat(); err != nil {
+				return err
+			}
+			if cfg.audioQuality == "" && (cfg.audioFormat == "mp3" || cfg.audioFormat == "m4a" || cfg.audioFormat == "opus") {
+				qchoice, err := promptChoice("Select audio quality:", []string{"default", "best (0)", "320k", "192k", "128k"}, 1)
+				if err != nil {
+					return err
+				}
+				switch qchoice {
+				case 2:
+					cfg.audioQuality = "0"
+				case 3:
+					cfg.audioQuality = "320k"
+				case 4:
+					cfg.audioQuality = "192k"
+				case 5:
+					cfg.audioQuality = "128k"
+				}
+			}
+		}
+	}
+	if needHeight && cfg.video && !cfg.maxHeightSet {
+		hchoice, err := promptChoice("Select video quality (max height):", []string{"1080p", "2160p (4K)", "720p", "480p", "360p"}, 1)
+		if err != nil {
+			return err
+		}
+		switch hchoice {
+		case 2:
+			cfg.maxHeight = 2160
+		case 3:
+			cfg.maxHeight = 720
+		case 4:
+			cfg.maxHeight = 480
+		case 5:
+			cfg.maxHeight = 360
+		default:
+			cfg.maxHeight = 1080
+		}
+		cfg.maxHeightSet = true
+	}
+	return nil
+}
+
+func stdinIsTTY() bool {
+	st, err := os.Stdin.Stat()
+	if err != nil || st.Mode()&os.ModeCharDevice == 0 {
+		return false
+	}
+	// /dev/null is also a char device; do not treat it as a terminal.
+	if dst, err := os.Stat(os.DevNull); err == nil {
+		if s1, ok := st.Sys().(*syscall.Stat_t); ok {
+			if s2, ok := dst.Sys().(*syscall.Stat_t); ok && s1.Dev == s2.Dev && s1.Ino == s2.Ino {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// readStdinLine reads one line byte-by-byte (no buffering past the newline,
+// so prompts and the interactive loop can share stdin safely).
+func readStdinLine() (string, error) {
+	var buf []byte
+	var one [1]byte
+	for {
+		n, err := os.Stdin.Read(one[:])
+		if n > 0 {
+			if one[0] == '\n' {
+				return strings.TrimRight(string(buf), "\r\n"), nil
+			}
+			buf = append(buf, one[0])
+		}
+		if err != nil {
+			if len(buf) > 0 {
+				return strings.TrimRight(string(buf), "\r\n"), nil
+			}
+			return "", err
+		}
+		if n == 0 {
+			return strings.TrimRight(string(buf), "\r\n"), nil
+		}
+	}
+}
+
+// promptChoice prints a numbered menu (1-based) and returns the choice.
+// Empty input selects def. Understands numbers and the option keywords.
+func promptChoice(title string, options []string, def int) (int, error) {
+	fmt.Println(title)
+	for i, opt := range options {
+		fmt.Printf("  %d) %s\n", i+1, opt)
+	}
+	for attempt := 0; attempt < 5; attempt++ {
+		fmt.Printf("Choice [%d]: ", def)
+		line, err := readStdinLine()
+		if err != nil {
+			return 0, errors.New("missing required argument: no input given (pass the flag explicitly, e.g. --audio-format mp3 or --video --max-height 720)")
+		}
+		line = strings.TrimSpace(strings.ToLower(line))
+		if line == "" {
+			return def, nil
+		}
+		if n, aerr := strconv.Atoi(line); aerr == nil && n >= 1 && n <= len(options) {
+			return n, nil
+		}
+		for i, opt := range options {
+			key := strings.Fields(strings.ToLower(opt))
+			if len(key) > 0 && (line == key[0] || strings.HasPrefix(line, key[0])) {
+				return i + 1, nil
+			}
+		}
+		fmt.Fprintf(os.Stderr, "invalid choice %q, try again\n", line)
+	}
+	return def, nil
 }
 
 func handleInput(input string) error {
@@ -563,9 +799,13 @@ func handleVideo(id, fallbackTitle string, playlistIndex int) error {
 }
 
 func processResolved(res *resolvedTrack, playlistIndex int) error {
-	picked, err := pickFormat(res)
-	if err != nil && !cfg.dumpJSON {
-		return err
+	var picked audioFormat
+	if !cfg.video {
+		var err error
+		picked, err = pickFormat(res)
+		if err != nil && !cfg.dumpJSON {
+			return err
+		}
 	}
 
 	switch {
@@ -573,17 +813,37 @@ func processResolved(res *resolvedTrack, playlistIndex int) error {
 		printFormats(res)
 		stats.done++
 		return nil
-	case cfg.getURL:
-		fmt.Println(picked.URL)
-		stats.done++
-		return nil
 	case cfg.dumpJSON:
 		b, _ := json.MarshalIndent(res, "", "  ")
 		fmt.Println(string(b))
 		stats.done++
 		return nil
+	case cfg.getURL:
+		if cfg.video {
+			pairs, err := pickVideoPairs(res)
+			if err != nil {
+				return err
+			}
+			fmt.Println(pairs[0].Video.URL)
+			if !pairs[0].Combined {
+				fmt.Println(pairs[0].Audio.URL)
+			}
+		} else {
+			fmt.Println(picked.URL)
+		}
+		stats.done++
+		return nil
 	case cfg.simulate:
-		fmt.Printf("title:  %s\nformat: %s (%s, %s, %dkbps)\nurl:    %s\n", res.Title, picked.ID, picked.Ext, picked.ACodec, picked.ABRbps/1000, truncate(picked.URL, 100))
+		if cfg.video {
+			pairs, err := pickVideoPairs(res)
+			if err != nil {
+				return err
+			}
+			p := pairs[0]
+			fmt.Printf("title:     %s\nvideo:     %s (%s, %s, %dp%d)\naudio:     %s (%s, %s, %dkbps)\ncontainer: %s\n", res.Title, p.Video.ID, p.Video.Ext, p.Video.VCodec, p.Video.Height, p.Video.FPS, p.Audio.ID, p.Audio.Ext, p.Audio.ACodec, p.Audio.ABRbps/1000, p.Container)
+		} else {
+			fmt.Printf("title:  %s\nformat: %s (%s, %s, %dkbps)\nurl:    %s\n", res.Title, picked.ID, picked.Ext, picked.ACodec, picked.ABRbps/1000, truncate(picked.URL, 100))
+		}
 		stats.done++
 		return nil
 	case cfg.play:
@@ -595,6 +855,40 @@ func processResolved(res *resolvedTrack, playlistIndex int) error {
 		}
 		stats.done++
 		return nil
+	}
+
+	if cfg.video {
+		pairs, err := pickVideoPairs(res)
+		if err != nil {
+			return err
+		}
+		var lastErr error
+		for i, pair := range pairs {
+			if i >= 3 {
+				break
+			}
+			err := downloadVideoPair(res, pair, playlistIndex)
+			if err == nil {
+				stats.done++
+				return nil
+			}
+			if errors.Is(err, errSkipped) {
+				stats.skipped++
+				return nil
+			}
+			lastErr = err
+			if !strings.Contains(err.Error(), "403") {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "video format %s: 403, trying next...\n", pair.Video.ID)
+			if p, perr := outputPath(res, pair.Video, pair.Container, playlistIndex); perr == nil {
+				os.Remove(p + ".part")
+				os.Remove(p + ".tmp." + pair.Container)
+				os.Remove(p + ".video." + pair.Video.Ext + ".part")
+				os.Remove(p + ".audio." + pair.Audio.Ext + ".part")
+			}
+		}
+		return lastErr
 	}
 
 	// Try the picked format first; on 403 walk to the next candidates
@@ -738,10 +1032,13 @@ func resolvedFromPlayer(id string, pr *playerResponse) *resolvedTrack {
 			ACodec:    codecFromMime(f.MimeType),
 			ABRbps:    abr,
 			Size:      size,
+			Width:     f.Width,
+			Height:    f.Height,
+			FPS:       f.FPS,
 			AudioOnly: isAudioFormat(f),
 		}
 		if !af.AudioOnly {
-			af.VCodec = "video"
+			af.VCodec = vcodecFromMime(f.MimeType)
 			if af.ACodec == "" {
 				af.ABRbps = 0 // video-only: bitrate field is total, not audio
 			}
@@ -851,6 +1148,19 @@ func codecFromMime(mime string) string {
 	return ""
 }
 
+func vcodecFromMime(mime string) string {
+	if !strings.HasPrefix(strings.ToLower(mime), "video/") {
+		return ""
+	}
+	if i := strings.Index(mime, `codecs="`); i >= 0 {
+		rest := mime[i+len(`codecs="`):]
+		if j := strings.Index(rest, `"`); j >= 0 {
+			return strings.TrimSpace(strings.Split(rest[:j], ",")[0])
+		}
+	}
+	return "video"
+}
+
 func isAudioFormat(f innertubeFormat) bool {
 	mime := strings.ToLower(f.MimeType)
 	if strings.HasPrefix(mime, "audio/") {
@@ -897,6 +1207,10 @@ type ytdlpInfo struct {
 		TBR            float64    `json:"tbr"`
 		Filesize       int64      `json:"filesize"`
 		FilesizeApprox int64      `json:"filesize_approx"`
+		Width          int        `json:"width"`
+		Height         int        `json:"height"`
+		FPS            float64    `json:"fps"`
+		FormatNote     string     `json:"format_note"`
 	} `json:"formats"`
 }
 
@@ -956,11 +1270,16 @@ func resolveYtDlpMode(id string, visionos bool) (*resolvedTrack, error) {
 		res.ID = id
 	}
 	for _, f := range info.Formats {
-		if f.URL == "" || f.ACodec == "" || f.ACodec == "none" {
+		hasAudio := f.ACodec != "" && f.ACodec != "none"
+		hasVideo := f.VCodec != "" && f.VCodec != "none"
+		if f.URL == "" || (!hasAudio && !hasVideo) {
+			continue
+		}
+		if strings.Contains(strings.ToLower(f.FormatNote), "storyboard") || f.Ext == "mhtml" {
 			continue
 		}
 		abr := int64(f.ABR * 1000)
-		audioOnly := f.VCodec == "" || f.VCodec == "none"
+		audioOnly := !hasVideo
 		if abr == 0 && audioOnly {
 			abr = int64(f.TBR * 1000)
 		}
@@ -976,11 +1295,14 @@ func resolveYtDlpMode(id string, visionos bool) (*resolvedTrack, error) {
 			VCodec:    f.VCodec,
 			ABRbps:    abr,
 			Size:      size,
+			Width:     f.Width,
+			Height:    f.Height,
+			FPS:       int(f.FPS),
 			AudioOnly: audioOnly,
 		})
 	}
 	if len(res.Formats) == 0 {
-		return nil, errors.New("yt-dlp returned no audio formats")
+		return nil, errors.New("yt-dlp returned no audio/video formats")
 	}
 	return res, nil
 }
@@ -1060,6 +1382,209 @@ func pickFormat(res *resolvedTrack) (audioFormat, error) {
 	return sortedFormats(res.Formats)[0], nil
 }
 
+// --- Video format picking (bestvideo + bestaudio, stream-copy merge) ---
+
+type videoPair struct {
+	Video     audioFormat
+	Audio     audioFormat
+	Container string
+	Combined  bool // single progressive file, no merge needed
+}
+
+func hasACodec(f audioFormat) bool { return f.ACodec != "" && f.ACodec != "none" }
+func hasVCodec(f audioFormat) bool { return f.VCodec != "" && f.VCodec != "none" }
+
+func vcodecHasPrefix(vcodecs string, prefixes ...string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(vcodecs, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func containerForPair(v, a audioFormat) string {
+	if cfg.mergeFormat != "" && cfg.mergeFormat != "auto" {
+		return cfg.mergeFormat
+	}
+	switch {
+	case vcodecHasPrefix(v.VCodec, "avc1", "avc"):
+		return "mp4"
+	case vcodecHasPrefix(v.VCodec, "vp09", "vp9"):
+		if a.ACodec == "opus" {
+			return "webm"
+		}
+		return "mkv"
+	case vcodecHasPrefix(v.VCodec, "av01"):
+		if a.ACodec == "opus" {
+			return "webm"
+		}
+		return "mkv"
+	default:
+		return "mkv"
+	}
+}
+
+func videoEligibleForContainer(v audioFormat, container string) bool {
+	switch container {
+	case "mp4":
+		return vcodecHasPrefix(v.VCodec, "avc1", "avc", "av01")
+	case "webm":
+		return vcodecHasPrefix(v.VCodec, "vp09", "vp9", "av01")
+	default: // mkv, auto
+		return true
+	}
+}
+
+func videoCodecScore(v audioFormat) int {
+	c := cfg.mergeFormat
+	switch {
+	case c == "mp4":
+		switch {
+		case vcodecHasPrefix(v.VCodec, "avc1", "avc"):
+			return 100
+		case vcodecHasPrefix(v.VCodec, "av01"):
+			return 80
+		}
+		return 0
+	case c == "webm":
+		switch {
+		case vcodecHasPrefix(v.VCodec, "vp09", "vp9"):
+			return 100
+		case vcodecHasPrefix(v.VCodec, "av01"):
+			return 80
+		}
+		return 0
+	default: // auto / mkv: prefer widely compatible avc, then vp9, then av1
+		switch {
+		case vcodecHasPrefix(v.VCodec, "avc1", "avc"):
+			return 100
+		case vcodecHasPrefix(v.VCodec, "vp09", "vp9"):
+			return 90
+		case vcodecHasPrefix(v.VCodec, "av01"):
+			return 80
+		}
+		return 50
+	}
+}
+
+func pickAudioForContainer(res *resolvedTrack, container string) (audioFormat, bool) {
+	var cands []audioFormat
+	for _, f := range res.Formats {
+		if f.AudioOnly && f.URL != "" {
+			cands = append(cands, f)
+		}
+	}
+	if len(cands) == 0 {
+		return audioFormat{}, false
+	}
+	score := func(f audioFormat) float64 {
+		s := float64(f.ABRbps)
+		if s == 0 {
+			s = 64000
+		}
+		switch container {
+		case "mp4":
+			if strings.Contains(f.ACodec, "mp4a") || strings.Contains(f.ACodec, "aac") {
+				s *= 1.5
+			}
+		case "webm":
+			if f.ACodec == "opus" {
+				s *= 1.5
+			}
+		}
+		return s
+	}
+	sort.SliceStable(cands, func(i, j int) bool { return score(cands[i]) > score(cands[j]) })
+	return cands[0], true
+}
+
+func pickVideoPairs(res *resolvedTrack) ([]videoPair, error) {
+	if len(res.Formats) == 0 {
+		return nil, errors.New("no formats found")
+	}
+	if cfg.formatID != "" {
+		for _, f := range res.Formats {
+			if f.ID != cfg.formatID {
+				continue
+			}
+			if f.AudioOnly || !hasVCodec(f) {
+				return nil, fmt.Errorf("format %s is audio-only (with --video, -f must be a video/combined format)", cfg.formatID)
+			}
+			if hasACodec(f) {
+				return []videoPair{{Video: f, Audio: f, Container: containerForPair(f, f), Combined: true}}, nil
+			}
+			cont := containerForPair(f, audioFormat{})
+			aud, ok := pickAudioForContainer(res, cont)
+			if !ok {
+				return nil, errors.New("no audio format to pair with video")
+			}
+			cont = containerForPair(f, aud)
+			return []videoPair{{Video: f, Audio: aud, Container: cont}}, nil
+		}
+		return nil, fmt.Errorf("format %s not available (try -F)", cfg.formatID)
+	}
+
+	var videos []audioFormat
+	for _, f := range res.Formats {
+		if hasVCodec(f) && f.URL != "" {
+			videos = append(videos, f)
+		}
+	}
+	if len(videos) == 0 {
+		return nil, errors.New("no video formats found (try -F)")
+	}
+	sort.SliceStable(videos, func(i, j int) bool {
+		a, b := videos[i], videos[j]
+		if a.Height != b.Height {
+			return a.Height > b.Height
+		}
+		if a.FPS != b.FPS {
+			return a.FPS > b.FPS
+		}
+		if sa, sb := videoCodecScore(a), videoCodecScore(b); sa != sb {
+			return sa > sb
+		}
+		// Prefer separate streams over progressive at equal quality.
+		if hasACodec(a) != hasACodec(b) {
+			return hasACodec(b)
+		}
+		return a.Size > b.Size
+	})
+
+	var pairs []videoPair
+	for _, v := range videos {
+		if cfg.maxHeight > 0 && v.Height > cfg.maxHeight {
+			continue
+		}
+		if hasACodec(v) {
+			cont := containerForPair(v, v)
+			if !videoEligibleForContainer(v, cont) {
+				continue
+			}
+			pairs = append(pairs, videoPair{Video: v, Audio: v, Container: cont, Combined: true})
+			continue
+		}
+		cont := containerForPair(v, audioFormat{})
+		aud, ok := pickAudioForContainer(res, cont)
+		if !ok {
+			continue
+		}
+		cont = containerForPair(v, aud)
+		if !videoEligibleForContainer(v, cont) {
+			continue
+		}
+		pairs = append(pairs, videoPair{Video: v, Audio: aud, Container: cont})
+	}
+	if len(pairs) == 0 {
+		if cfg.maxHeight > 0 {
+			return nil, fmt.Errorf("no video format at or below %dp with a compatible audio track (raise --max-height or try --merge-format mkv)", cfg.maxHeight)
+		}
+		return nil, errors.New("no compatible video+audio pair found (try --merge-format mkv)")
+	}
+	return pairs, nil
+}
+
 func targetExtFor(f audioFormat) string {
 	if cfg.audioFormat != "orig" {
 		return cfg.audioFormat
@@ -1076,17 +1601,131 @@ func targetExtFor(f audioFormat) string {
 
 func printFormats(res *resolvedTrack) {
 	fmt.Printf("formats for %s (%s)\n", res.Title, res.ID)
-	fmt.Printf("%-6s %-6s %-12s %8s %10s  %s\n", "ID", "EXT", "ACODEC", "ABR", "SIZE", "NOTE")
-	for _, f := range sortedFormats(res.Formats) {
-		note := ""
-		if !f.AudioOnly {
-			note = "has video"
+	fmt.Printf("%-6s %-6s %-14s %-12s %7s %8s %10s  %s\n", "ID", "EXT", "VCODEC", "ACODEC", "HEIGHT", "ABR", "SIZE", "NOTE")
+	list := sortedFormats(res.Formats)
+	if cfg.video {
+		list = append([]audioFormat{}, res.Formats...)
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].Height != list[j].Height {
+				return list[i].Height > list[j].Height
+			}
+			return list[i].Size > list[j].Size
+		})
+	}
+	for _, f := range list {
+		note := "audio"
+		if hasVCodec(f) && hasACodec(f) {
+			note = "video+audio"
+		} else if hasVCodec(f) {
+			note = "video"
 		}
-		fmt.Printf("%-6s %-6s %-12s %6dk %10s  %s\n", f.ID, f.Ext, truncate(f.ACodec, 12), f.ABRbps/1000, humanSize(f.Size), note)
+		height := "-"
+		if f.Height > 0 {
+			height = strconv.Itoa(f.Height)
+			if f.FPS > 0 {
+				height += "p" + strconv.Itoa(f.FPS)
+			}
+		}
+		fmt.Printf("%-6s %-6s %-14s %-12s %7s %6dk %10s  %s\n", f.ID, f.Ext, truncate(f.VCodec, 14), truncate(f.ACodec, 12), height, f.ABRbps/1000, humanSize(f.Size), note)
 	}
 }
 
 // --- Download ---
+
+func downloadVideoPair(res *resolvedTrack, pair videoPair, playlistIndex int) error {
+	ext := pair.Container
+	finalPath, err := outputPath(res, pair.Video, ext, playlistIndex)
+	if err != nil {
+		return err
+	}
+	if st, err := os.Stat(finalPath); err == nil && st.Size() > 0 && !cfg.overwrite {
+		fmt.Println("skip (exists):", finalPath)
+		return errSkipped
+	}
+	if err := os.MkdirAll(filepath.Dir(finalPath), 0o755); err != nil {
+		return err
+	}
+	if cfg.embedThumb {
+		fmt.Fprintln(os.Stderr, "warning: --embed-thumbnail is not supported for video downloads, skipping cover")
+	}
+
+	fmt.Printf("[download] %s -> %s\n", res.Title, finalPath)
+
+	if pair.Combined {
+		part := finalPath + ".part"
+		if err := downloadStream(pair.Video.URL, part, pair.Video.Size, res.Title); err != nil {
+			return err
+		}
+		if err := os.Rename(part, finalPath); err != nil {
+			return err
+		}
+		fmt.Println("saved:", finalPath)
+		return nil
+	}
+
+	vExt := pair.Video.Ext
+	if vExt == "" {
+		vExt = extFromMime(pair.Video.Mime)
+	}
+	if vExt == "" {
+		vExt = "video"
+	}
+	aExt := pair.Audio.Ext
+	if aExt == "" {
+		aExt = extFromMime(pair.Audio.Mime)
+	}
+	if aExt == "" {
+		aExt = "audio"
+	}
+	vPart := finalPath + ".video." + vExt + ".part"
+	aPart := finalPath + ".audio." + aExt + ".part"
+
+	if err := downloadStream(pair.Video.URL, vPart, pair.Video.Size, res.Title+" [video]"); err != nil {
+		return err
+	}
+	if err := downloadStream(pair.Audio.URL, aPart, pair.Audio.Size, res.Title+" [audio]"); err != nil {
+		return err
+	}
+
+	tmpOut := finalPath + ".tmp." + ext
+	if err := mergeVideoAudio(vPart, aPart, tmpOut, res); err != nil {
+		return err // keep .part files for resume/retry
+	}
+	if err := os.Remove(vPart); err != nil {
+		return err
+	}
+	if err := os.Remove(aPart); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpOut, finalPath); err != nil {
+		return err
+	}
+	fmt.Println("saved:", finalPath)
+	return nil
+}
+
+func mergeVideoAudio(videoPath, audioPath, dst string, res *resolvedTrack) error {
+	ffmpeg := findFFmpeg()
+	if ffmpeg == "" {
+		return errors.New("ffmpeg not found (needed to merge video+audio)")
+	}
+	args := []string{"-nostdin", "-y", "-v", "error", "-i", videoPath, "-i", audioPath,
+		"-map", "0:v:0", "-map", "1:a:0", "-c", "copy"}
+	if cfg.embedMetadata {
+		args = append(args, "-metadata", "title="+res.Title)
+		if res.Author != "" {
+			args = append(args, "-metadata", "artist="+res.Author)
+		}
+	}
+	args = append(args, dst)
+	cmd := exec.Command(ffmpeg, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("ffmpeg merge: %v: %s", err, truncate(strings.TrimSpace(stderr.String()), 400))
+	}
+	return nil
+}
 
 func downloadTrack(res *resolvedTrack, f audioFormat, playlistIndex int) error {
 	ext := targetExtFor(f)

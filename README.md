@@ -4,16 +4,17 @@
 
 **English** | [Русский](#русский)
 
-An audio-only YouTube downloader in Go. It downloads the audio track,
+An audio-first YouTube downloader in Go. It downloads the audio track,
 converts it with ffmpeg when needed, writes title/artist tags and puts the
-file into `~/Music`. Small, opinionated, and deliberately *not* yt-dlp —
-see [Why not yt-dlp](#why-not-yt-dlp).
+file into `~/Music`. Video download is available on request (`--video`,
+bestvideo+bestaudio merged by stream copy). Small, opinionated, and
+deliberately *not* yt-dlp — see [Why not yt-dlp](#why-not-yt-dlp).
 
 ## Build
 
-Requirements: Go 1.22+ to build. At runtime: `ffmpeg` for conversion
-(not needed for `--audio-format orig`), `yt-dlp` only as an optional
-fallback resolver, `mpv` only for `--play`.
+Requirements: Go 1.22+ to build. At runtime: `ffmpeg` for audio conversion
+and video merging (not needed for `--audio-format orig`), `yt-dlp` only as
+an optional fallback resolver, `mpv` only for `--play`.
 
 ```sh
 git clone https://github.com/andrew1284prod/ytdlp-go.git
@@ -27,9 +28,17 @@ Zero third-party Go dependencies: standard library only.
 
 ## Usage
 
+A download **type is required** — the tool never guesses it silently:
+
+- pass `--audio-format …` for audio, or `--video --max-height N` for video;
+- or run it in a terminal without them and it will ask you to choose
+  type and quality interactively;
+- in scripts (stdin is not a TTY) a missing type/quality argument is an
+  error (`exit 2`, "missing required argument: …"), nothing is downloaded.
+
 ```sh
-# download mp3 into ~/Music (the default)
-./ytdlp-go https://www.youtube.com/watch?v=dQw4w9WgXcQ
+# download mp3 into ~/Music
+./ytdlp-go --audio-format mp3 https://www.youtube.com/watch?v=dQw4w9WgXcQ
 
 # keep the source stream as-is, no re-encoding (m4a/opus)
 ./ytdlp-go --audio-format orig <url>
@@ -38,29 +47,36 @@ Zero third-party Go dependencies: standard library only.
 ./ytdlp-go --audio-format opus --audio-quality 160k <url>
 ./ytdlp-go --audio-format flac <url>
 
+# video: bestvideo+bestaudio up to 720p, merged by stream copy
+./ytdlp-go --video --max-height 720 <url>
+
 # custom directory / filename template
-./ytdlp-go -P ~/Music/rock <url>
-./ytdlp-go -o "%(uploader)s - %(title)s.%(ext)s" <url>
+./ytdlp-go --audio-format mp3 -P ~/Music/rock <url>
+./ytdlp-go --audio-format mp3 -o "%(uploader)s - %(title)s.%(ext)s" <url>
 
 # whole playlist, or just part of it
-./ytdlp-go <playlist-url>
-./ytdlp-go --playlist-items 1-3,5 <playlist-url>
+./ytdlp-go --audio-format mp3 <playlist-url>
+./ytdlp-go --audio-format mp3 --playlist-items 1-3,5 <playlist-url>
 
 # listen instead of downloading
 ./ytdlp-go --play <url>
 ```
 
-With no arguments it starts in interactive mode: paste links one per line.
+With no URL arguments it starts in interactive mode: paste links one per
+line (the type/quality choice happens once at the start, in a terminal).
 
 ## Options
 
 | Option | What it does |
 |---|---|
-| `--audio-format` | `mp3` (default) \| `m4a` \| `opus` \| `flac` \| `wav` \| `orig` |
+| `--audio-format` | `mp3` \| `m4a` \| `opus` \| `flac` \| `wav` \| `orig` (required for audio downloads, unless chosen interactively) |
 | `--audio-quality` | `0-10` (0 = best) or a bitrate: `320k`, `128k` |
+| `--video` | video download: bestvideo+bestaudio merged by stream copy (required for video, unless chosen interactively) |
+| `--max-height` | max video height in pixels, e.g. `720`, `1080` (implies `--video`; required with `--video` unless chosen interactively) |
+| `--merge-format` | merged container: `auto` (default, by codecs) \| `mp4` \| `mkv` \| `webm` |
 | `-o, --output` | filename template: `%(title)s`, `%(id)s`, `%(uploader)s`, `%(ext)s`, `%(duration)s`, `%(playlist_index)s` |
 | `-P, --paths` | output directory (default `~/Music`) |
-| `-f, --format` | specific format id (`251`, `140`) or `bestaudio` |
+| `-f, --format` | specific format id (`251`, `140`, `137`…) or `bestaudio` |
 | `--playlist-items` | range to take, e.g. `1-3,5,7-9` |
 | `--no-playlist` | a single video even if the URL has `list=` |
 | `--overwrite` | overwrite existing files (default: skip) |
@@ -85,9 +101,11 @@ With no arguments it starts in interactive mode: paste links one per line.
    and retries. This matters: plain GETs from googlevideo get throttled to
    a crawl (~100 s for 1.3 MB measured), bounded ranges run at full speed
    (3.4 MB in ~1 s).
-3. **Convert & shelve.** ffmpeg re-encodes or stream-copies (when the codec
-   already matches), writes metadata tags, and the file lands in `~/Music`
-   with a sanitized template name. Playlists are numbered `001 - Title`.
+3. **Convert & shelve.** Audio: ffmpeg re-encodes or stream-copies (when the
+   codec already matches) and writes metadata tags. Video: both streams are
+   downloaded and merged with ffmpeg `-c copy` into the container picked by
+   codec (mp4/webm/mkv, no re-encoding). The file lands in `~/Music` with a
+   sanitized template name. Playlists are numbered `001 - Title`.
 
 On some videos the CDN transiently returns 403 for whole format families —
 the tool then walks to the next format, then to the other source.
@@ -107,8 +125,8 @@ ytdlp-go figures are the **stripped** release build):
 | Peak RAM, downloading the same 3.3 MiB track | ~12 MiB | ~73 MiB (Python), ~84 MiB (bundle) |
 | Startup (`--version` wall time) | ~3 ms | ~0.41 s (Python), ~0.95 s (bundle) |
 | Runtime / dependencies | none (static Go); ffmpeg only for conversion | Python 3; ffmpeg for merging/extraction |
-| Scope | YouTube audio only, by design | 1000+ sites, video, subtitles, everything |
-| Code shipped | ~1.9k lines, 1 Go file (+ tests) | ~241k lines, 1044 `.py` files (installed package) |
+| Scope | YouTube audio (the point) + video on request; nothing else | 1000+ sites, video, subtitles, everything |
+| Code shipped | ~2.5k lines, 1 Go file (+ tests) | ~241k lines, 1044 `.py` files (installed package) |
 
 RAM/startup/download numbers: median of 5 (startup) / 3 (download) runs,
 yt-dlp 2026.12.06 (system Python install) and 2026.12.12 (standalone
@@ -133,16 +151,17 @@ own risk, only where allowed.
 
 ## Русский
 
-Аудио-скачивалка с YouTube на Go. Качает аудиодорожку, при необходимости
-конвертирует её ffmpeg-ом, пишет теги title/artist и кладёт файл в
-`~/Music`. Маленькая, с мнением, и намеренно *не* yt-dlp — см.
-[«Почему не yt-dlp»](#почему-не-yt-dlp).
+Аудио-доминирующая скачивалка с YouTube на Go. Качает аудиодорожку,
+при необходимости конвертирует её ffmpeg-ом, пишет теги title/artist и
+кладёт файл в `~/Music`. Видео качается по запросу (`--video`:
+bestvideo+bestaudio, склейка stream copy). Маленькая, с мнением, и
+намеренно *не* yt-dlp — см. [«Почему не yt-dlp»](#почему-не-yt-dlp).
 
 ### Сборка
 
-Нужно: Go 1.22+ для сборки. В рантайме: `ffmpeg` для конвертации (не нужен
-при `--audio-format orig`), `yt-dlp` только как опциональный фолбэк,
-`mpv` только для `--play`.
+Нужно: Go 1.22+ для сборки. В рантайме: `ffmpeg` для конвертации аудио и
+склейки видео (не нужен при `--audio-format orig`), `yt-dlp` только как
+опциональный фолбэк, `mpv` только для `--play`.
 
 ```sh
 git clone https://github.com/andrew1284prod/ytdlp-go.git
@@ -156,9 +175,16 @@ go build -ldflags="-s -w" -o ytdlp-go .
 
 ### Использование
 
+Тип скачивания **обязателен** — программа молча его не угадывает:
+
+- передай `--audio-format …` для аудио или `--video --max-height N` для видео;
+- или запусти в терминале без них — спросит тип и качество интерактивно;
+- в скриптах (stdin не TTY) отсутствующий аргумент типа/качества — ошибка
+  (`exit 2`, «missing required argument: …»), ничего не качается.
+
 ```sh
-# скачать mp3 в ~/Music (по умолчанию)
-./ytdlp-go https://www.youtube.com/watch?v=dQw4w9WgXcQ
+# скачать mp3 в ~/Music
+./ytdlp-go --audio-format mp3 https://www.youtube.com/watch?v=dQw4w9WgXcQ
 
 # поток как есть, без перекодировки (m4a/opus)
 ./ytdlp-go --audio-format orig <url>
@@ -167,29 +193,36 @@ go build -ldflags="-s -w" -o ytdlp-go .
 ./ytdlp-go --audio-format opus --audio-quality 160k <url>
 ./ytdlp-go --audio-format flac <url>
 
+# видео: bestvideo+bestaudio до 720p, склейка stream copy
+./ytdlp-go --video --max-height 720 <url>
+
 # своя папка / шаблон имени
-./ytdlp-go -P ~/Music/rock <url>
-./ytdlp-go -o "%(uploader)s - %(title)s.%(ext)s" <url>
+./ytdlp-go --audio-format mp3 -P ~/Music/rock <url>
+./ytdlp-go --audio-format mp3 -o "%(uploader)s - %(title)s.%(ext)s" <url>
 
 # плейлист целиком или только часть
-./ytdlp-go <playlist-url>
-./ytdlp-go --playlist-items 1-3,5 <playlist-url>
+./ytdlp-go --audio-format mp3 <playlist-url>
+./ytdlp-go --audio-format mp3 --playlist-items 1-3,5 <playlist-url>
 
 # послушать вместо скачивания
 ./ytdlp-go --play <url>
 ```
 
-Без аргументов — интерактивный режим: вставляй ссылки по одной на строку.
+Без URL-аргументов — интерактивный режим: ссылки по одной на строку
+(выбор типа/качества — один раз в начале, в терминале).
 
 ### Ключи
 
 | Ключ | Что делает |
 |---|---|
-| `--audio-format` | `mp3` (по умолчанию) \| `m4a` \| `opus` \| `flac` \| `wav` \| `orig` |
+| `--audio-format` | `mp3` \| `m4a` \| `opus` \| `flac` \| `wav` \| `orig` (обязателен для аудио, если не выбран интерактивно) |
 | `--audio-quality` | `0-10` (0 = лучше) или битрейт: `320k`, `128k` |
+| `--video` | скачивание видео: bestvideo+bestaudio, склейка stream copy (обязателен для видео, если не выбран интерактивно) |
+| `--max-height` | максимальная высота видео в пикселях, напр. `720`, `1080` (подразумевает `--video`; обязателен с `--video`, если не выбран интерактивно) |
+| `--merge-format` | контейнер склейки: `auto` (по умолчанию, по кодекам) \| `mp4` \| `mkv` \| `webm` |
 | `-o, --output` | шаблон имени: `%(title)s`, `%(id)s`, `%(uploader)s`, `%(ext)s`, `%(duration)s`, `%(playlist_index)s` |
 | `-P, --paths` | папка (по умолчанию `~/Music`) |
-| `-f, --format` | конкретный format id (`251`, `140`) или `bestaudio` |
+| `-f, --format` | конкретный format id (`251`, `140`, `137`…) или `bestaudio` |
 | `--playlist-items` | диапазон, напр. `1-3,5,7-9` |
 | `--no-playlist` | одно видео, даже если в URL есть `list=` |
 | `--overwrite` | перезаписывать существующие (по умолчанию пропуск) |
@@ -214,9 +247,11 @@ go build -ldflags="-s -w" -o ytdlp-go .
    `.part` и ретраями. Это важно: простые GET с googlevideo душит до
    черепашьей скорости (~100 с на 1.3 МБ по замеру), а ограниченные
    диапазоны идут на полном (3.4 МБ примерно за секунду).
-3. **Конвертация и полка.** ffmpeg перекодирует или копирует поток (если
-   кодек уже совпадает), пишет теги, файл падает в `~/Music` с санитизированным
-   именем по шаблону. Плейлисты нумеруются: `001 - Title`.
+3. **Конвертация и полка.** Аудио: ffmpeg перекодирует или копирует поток
+   (если кодек уже совпадает) и пишет теги. Видео: оба потока скачиваются и
+   склеиваются ffmpeg `-c copy` в контейнер по кодекам (mp4/webm/mkv, без
+   перекодировки). Файл падает в `~/Music` с санитизированным именем по
+   шаблону. Плейлисты нумеруются: `001 - Title`.
 
 На части видео CDN транзиентно отдаёт 403 на целые семейства форматов —
 инструмент тогда пробует следующий формат, потом другой источник.
@@ -236,8 +271,8 @@ ytdlp-go — **стрипнутая** релизная сборка):
 | Пик RAM, скачивание того же трека на 3.3 MiB | ~12 MiB | ~73 MiB (Python), ~84 MiB (бандл) |
 | Старт (`--version`, стеновое время) | ~3 мс | ~0.41 с (Python), ~0.95 с (бандл) |
 | Рантайм / зависимости | нет (статический Go); ffmpeg только для конвертации | Python 3; ffmpeg для склейки/извлечения |
-| Область | только аудио с YouTube, по дизайну | 1000+ сайтов, видео, субтитры, всё |
-| Код в поставке | ~1.9 тыс. строк, 1 файл Go (+ тесты) | ~241 тыс. строк, 1044 `.py` файла (установленный пакет) |
+| Область | YouTube: аудио (суть) + видео по запросу; больше ничего | 1000+ сайтов, видео, субтитры, всё |
+| Код в поставке | ~2.5 тыс. строк, 1 файл Go (+ тесты) | ~241 тыс. строк, 1044 `.py` файла (установленный пакет) |
 
 Цифры RAM/старта/скачивания: медиана из 5 (старт) / 3 (скачивание)
 запусков, yt-dlp 2026.12.06 (системная Python-установка) и 2026.12.12

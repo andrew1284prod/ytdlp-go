@@ -128,6 +128,67 @@ func TestSelectPlaylistItems(t *testing.T) {
 	}
 }
 
+func TestPickVideoPairUnderHeight(t *testing.T) {
+	old := cfg
+	defer func() { cfg = old }()
+	cfg.video = true
+	cfg.maxHeight = 720
+	cfg.maxHeightSet = true
+	cfg.mergeFormat = "auto"
+	cfg.formatID = ""
+	u := "https://example.invalid/stream"
+	res := &resolvedTrack{Title: "x", Formats: []audioFormat{
+		{ID: "137", URL: u, Ext: "mp4", VCodec: "avc1.640028", Height: 1080, FPS: 30, AudioOnly: false},
+		{ID: "248", URL: u, Ext: "webm", VCodec: "vp9", Height: 1080, FPS: 30, AudioOnly: false},
+		{ID: "136", URL: u, Ext: "mp4", VCodec: "avc1.4d401f", Height: 720, FPS: 30, AudioOnly: false},
+		{ID: "140", URL: u, Ext: "m4a", ACodec: "mp4a.40.2", ABRbps: 130000, AudioOnly: true},
+		{ID: "251", URL: u, Ext: "webm", ACodec: "opus", ABRbps: 128000, AudioOnly: true},
+	}}
+	pairs, err := pickVideoPairs(res)
+	if err != nil || len(pairs) == 0 {
+		t.Fatalf("pickVideoPairs: %v", err)
+	}
+	p := pairs[0]
+	if p.Video.ID != "136" || p.Audio.ID != "140" || p.Container != "mp4" {
+		t.Errorf("pair = video %s + audio %s in %s, want 136+140 mp4", p.Video.ID, p.Audio.ID, p.Container)
+	}
+
+	cfg.formatID = "140"
+	if _, err := pickVideoPairs(res); err == nil {
+		t.Error("audio-only format id with --video must error")
+	}
+}
+
+func TestParseVideoFlags(t *testing.T) {
+	old := cfg
+	defer func() { cfg = old }()
+	inputs, _, err := parseArgs([]string{"--video", "--max-height", "720", "--merge-format", "mkv", "dQw4w9WgXcQ"})
+	if err != nil || len(inputs) != 1 || !cfg.video || cfg.maxHeight != 720 || cfg.mergeFormat != "mkv" {
+		t.Errorf("video flags: inputs=%v video=%v maxH=%d merge=%q err=%v", inputs, cfg.video, cfg.maxHeight, cfg.mergeFormat, err)
+	}
+	cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+	if _, _, err := parseArgs([]string{"--audio-format", "orig", "dQw4w9WgXcQ"}); err != nil || !cfg.audioFormatSet {
+		t.Errorf("audio-format flag must mark explicit choice: err=%v err=%v", cfg.audioFormatSet, err)
+	}
+}
+
+func TestResolveMissingArgsNonTTY(t *testing.T) {
+	if stdinIsTTY() {
+		t.Skip("stdin is a TTY in this test environment")
+	}
+	old := cfg
+	defer func() { cfg = old }()
+	cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+	if err := resolveMissingArgs(); err == nil {
+		t.Error("no type argument and no TTY must be a missing-argument error")
+	}
+	cfg.video = true
+	cfg.audioFormatSet = false
+	if err := resolveMissingArgs(); err == nil {
+		t.Error("--video without --max-height and no TTY must error")
+	}
+}
+
 func TestExpandTemplateAndOutputPath(t *testing.T) {
 	oldOut, oldDir := cfg.output, cfg.outDir
 	defer func() { cfg.output, cfg.outDir = oldOut, oldDir }()

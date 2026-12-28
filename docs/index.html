@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ytdlp-go — audio-only YouTube downloader in Go</title>
-  <meta name="description" content="ytdlp-go is a tiny audio-only YouTube downloader in Go: native Innertube resolver, bounded-range downloads, ffmpeg conversion. Inspired by yt-dlp, deliberately not yt-dlp.">
+  <title>ytdlp-go — audio-first YouTube downloader in Go</title>
+  <meta name="description" content="ytdlp-go is a tiny audio-first YouTube downloader in Go: native Innertube resolver, bounded-range downloads, ffmpeg conversion, video on request. Inspired by yt-dlp, deliberately not yt-dlp.">
   <link rel="icon" href="assets/logo.svg?v=2" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +39,7 @@
         <div class="hero-text">
           <p class="eyebrow" data-en="AUDIO-ONLY · YOUTUBE · GO" data-ru="ТОЛЬКО АУДИО · YOUTUBE · GO">AUDIO-ONLY · YOUTUBE · GO</p>
           <h1 data-en="Just the audio. Nothing else." data-ru="Только аудио. Больше ничего.">Just the audio. Nothing else.</h1>
-          <p class="hero-sub" data-en="A tiny Go program inspired by the yt-dlp idea that refuses to care about video. Paste a link — get a tagged mp3 (or opus, flac, m4a) in your Music folder. One static binary, zero dependencies, no Python." data-ru="Маленькая программа на Go, вдохновлённая идеей yt-dlp, но упрямо игнорирующая видео. Вставляешь ссылку — получаешь mp3 (или opus, flac, m4a) с тегами в папке Музыка. Один статический бинарь, ноль зависимостей, никакого Python.">A tiny Go program inspired by the yt-dlp idea that refuses to care about video. Paste a link — get a tagged mp3 in your Music folder. One static binary, zero dependencies, no Python.</p>
+          <p class="hero-sub" data-en="A tiny Go program inspired by the yt-dlp idea, built audio-first: paste a link — get a tagged mp3 (or opus, flac, m4a) in your Music folder. Video only when you explicitly ask for it (--video, merged by stream copy). One static binary, zero dependencies, no Python." data-ru="Маленькая программа на Go, вдохновлённая идеей yt-dlp и построенная вокруг аудио: вставляешь ссылку — получаешь mp3 (или opus, flac, m4a) с тегами в папке Музыка. Видео — только когда явно попросишь (--video, склейка stream copy). Один статический бинарь, ноль зависимостей, никакого Python.">A tiny Go program inspired by the yt-dlp idea, built audio-first: paste a link — get a tagged mp3 in your Music folder. Video only when you explicitly ask. One static binary, zero dependencies, no Python.</p>
           <div class="hero-buttons">
             <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer">
               <span data-en="Get the code" data-ru="Код на GitHub">Get the code</span><span aria-hidden="true">↗</span>
@@ -78,8 +78,8 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           </article>
           <article class="card">
             <span class="card-icon">♪</span>
-            <h3 data-en="Audio only, by design" data-ru="Только аудио — по дизайну">Audio only, by design</h3>
-            <p data-en="Video is not a mode, not a flag, not a future roadmap item. This program's whole personality is: link in, song out." data-ru="Видео — не режим, не флаг и не пункт роадмапа. Вся личность программы: ссылка на входе, песня на выходе.">Video is not a mode, not a flag, not a roadmap item. Link in, song out.</p>
+            <h3 data-en="Audio first, video on request" data-ru="Сначала аудио, видео — по запросу">Audio first, video on request</h3>
+            <p data-en="Audio is the default personality: link in, song out. Video exists only behind an explicit --video --max-height flag — never by accident, never silently guessed." data-ru="Аудио — личность по умолчанию: ссылка на входе, песня на выходе. Видео существует только за явным флагом --video --max-height — никогда случайно и никогда молча угаданное.">Audio is the default: link in, song out. Video only behind an explicit --video flag — never guessed.</p>
           </article>
           <article class="card">
             <span class="card-icon">⇄</span>
@@ -123,7 +123,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           <article class="step">
             <span class="step-num">03</span>
             <h3 data-en="Convert and shelve" data-ru="Сконвертировать и поставить на полку">Convert and shelve</h3>
-            <p data-en="ffmpeg stream-copies when the source codec already matches the target, otherwise encodes (mp3 VBR by default). Tags are written, the filename is sanitized from a template, playlists get numbers, and the file lands in ~/Music." data-ru="ffmpeg копирует поток, если кодек источника уже совпадает с целевым, иначе перекодирует (по умолчанию mp3 VBR). Пишутся теги, имя файла санитизируется по шаблону, плейлисты получают номера, и файл падает в ~/Music.">ffmpeg copies or encodes, tags are written, names are sanitized, playlists numbered — file lands in ~/Music.</p>
+            <p data-en="Audio: ffmpeg stream-copies when the codec already matches, otherwise encodes (mp3 VBR by default), tags written. Video: both streams download and merge with ffmpeg -c copy into mp4/webm/mkv by codec — no re-encoding. Names sanitized by template, playlists numbered, file lands in ~/Music." data-ru="Аудио: ffmpeg копирует поток, если кодек уже совпадает, иначе перекодирует (по умолчанию mp3 VBR), теги пишутся. Видео: оба потока скачиваются и склеиваются ffmpeg -c copy в mp4/webm/mkv по кодекам — без перекодировки. Имена по шаблону с санитизацией, плейлисты с номерами, файл — в ~/Music.">Audio: ffmpeg copies or encodes, tags written. Video: both streams merge with -c copy by codec. File lands in ~/Music.</p>
           </article>
         </div>
       </div>
@@ -133,7 +133,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
       <div class="wrap">
         <p class="eyebrow" data-en="WHY NOT YT-DLP" data-ru="ПОЧЕМУ НЕ YT-DLP">WHY NOT YT-DLP</p>
         <h2 data-en="Inspired by yt-dlp. Deliberately not yt-dlp." data-ru="Вдохновлено yt-dlp. Намеренно — не yt-dlp.">Inspired by yt-dlp. Deliberately not yt-dlp.</h2>
-        <p class="section-lead" data-en="yt-dlp is a phenomenal universal extractor. This project exists because I wanted the opposite trade-off for one specific job: a tiny audio-only hammer that lives in a single binary and does not need Python to exist. Different tools, different jobs — if you need one tool for everything, use yt-dlp. Seriously." data-ru="yt-dlp — феноменальный универсальный экстрактор. Этот проект существует потому, что мне нужен был обратный компромисс для одной конкретной задачи: крошечный молоток только для аудио, который живёт в одном бинаре и не требует Python для существования. Разные инструменты — разные задачи: если нужен один инструмент на всё, берите yt-dlp. Серьёзно.">yt-dlp is a phenomenal universal extractor. This is the opposite trade-off for one job: a tiny audio-only hammer in a single binary, no Python. Need everything? Use yt-dlp. Seriously.</p>
+        <p class="section-lead" data-en="yt-dlp is a phenomenal universal extractor. This project exists because I wanted the opposite trade-off for one specific job: a tiny audio-first hammer that lives in a single binary and does not need Python to exist. Different tools, different jobs — if you need one tool for everything, use yt-dlp. Seriously." data-ru="yt-dlp — феноменальный универсальный экстрактор. Этот проект существует потому, что мне нужен был обратный компромисс для одной конкретной задачи: крошечный молоток с упором в аудио, который живёт в одном бинаре и не требует Python для существования. Разные инструменты — разные задачи: если нужен один инструмент на всё, берите yt-dlp. Серьёзно.">yt-dlp is a phenomenal universal extractor. This is the opposite trade-off for one job: a tiny audio-first hammer in a single binary, no Python. Need everything? Use yt-dlp. Seriously.</p>
         <div class="table-wrap">
           <table class="compare">
             <thead>
@@ -171,7 +171,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
               </tr>
               <tr>
                 <th data-en="Scope" data-ru="Область">Scope</th>
-                <td data-en="YouTube audio only, by design" data-ru="Только аудио с YouTube, по дизайну">YouTube audio only, by design</td>
+                <td data-en="YouTube: audio (the point) + video on request" data-ru="YouTube: аудио (суть) + видео по запросу">YouTube: audio (the point) + video on request</td>
                 <td data-en="1000+ sites, video, subtitles, everything" data-ru="1000+ сайтов, видео, субтитры, всё">1000+ sites, video, subtitles, everything</td>
               </tr>
               <tr>
@@ -181,7 +181,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
               </tr>
               <tr>
                 <th data-en="Code shipped" data-ru="Код в поставке">Code shipped</th>
-                <td data-en="~1.9k lines, 1 Go file (+ tests)" data-ru="~1.9 тыс. строк, 1 файл Go (+ тесты)">~1.9k lines, 1 Go file (+ tests)</td>
+                <td data-en="~2.5k lines, 1 Go file (+ tests)" data-ru="~2.5 тыс. строк, 1 файл Go (+ тесты)">~2.5k lines, 1 Go file (+ tests)</td>
                 <td data-en="~241k lines, 1044 .py files (installed package)" data-ru="~241 тыс. строк, 1044 .py файла (установленный пакет)">~241k lines, 1044 .py files (installed package)</td>
               </tr>
               <tr>
@@ -201,8 +201,8 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
       <div class="wrap">
         <p class="eyebrow" data-en="USAGE" data-ru="ИСПОЛЬЗОВАНИЕ">USAGE</p>
         <h2 data-en="Paste link. Get song." data-ru="Вставил ссылку. Получил песню.">Paste link. Get song.</h2>
-        <pre class="codeblock"><code><span class="tk-dim"># mp3 into ~/Music (the default)</span>
-./ytdlp-go https://www.youtube.com/watch?v=dQw4w9WgXcQ
+        <pre class="codeblock"><code><span class="tk-dim"># mp3 into ~/Music — type is required, never guessed</span>
+./ytdlp-go --audio-format mp3 https://www.youtube.com/watch?v=dQw4w9WgXcQ
 
 <span class="tk-dim"># source stream untouched, no re-encoding</span>
 ./ytdlp-go --audio-format orig &lt;url&gt;
@@ -210,11 +210,16 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
 <span class="tk-dim"># opus at a chosen bitrate</span>
 ./ytdlp-go --audio-format opus --audio-quality 160k &lt;url&gt;
 
+<span class="tk-dim"># video up to 720p, merged by stream copy</span>
+./ytdlp-go --video --max-height 720 &lt;url&gt;
+
 <span class="tk-dim"># playlist slice, numbered files</span>
-./ytdlp-go --playlist-items 1-3,5 &lt;playlist-url&gt;
+./ytdlp-go --audio-format mp3 --playlist-items 1-3,5 &lt;playlist-url&gt;
 
 <span class="tk-dim"># listen instead of downloading</span>
-./ytdlp-go --play &lt;url&gt;</code></pre>
+./ytdlp-go --play &lt;url&gt;
+
+<span class="tk-dim"># no type given? in a terminal it asks; in scripts it exits 2</span></code></pre>
         <p class="note" data-en="No arguments starts an interactive prompt: paste links one per line. Exit codes: 0 all ok, 1 something failed, 2 bad flag — script-friendly." data-ru="Без аргументов — интерактивный промпт: ссылки по одной на строку. Коды выхода: 0 — всё ок, 1 — что-то не удалось, 2 — плохой флаг. Дружелюбно к скриптам.">No arguments = interactive prompt. Exit codes 0/1/2 keep scripts honest.</p>
       </div>
     </section>
