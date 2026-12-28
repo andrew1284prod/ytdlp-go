@@ -2,7 +2,7 @@
   "use strict";
 
   var TITLES = {
-    en: "ytdlp-go — audio-first YouTube downloader in Go",
+    en: "ytdlp-go — audio & video YouTube downloader in Go",
     ru: "ytdlp-go — аудио-скачивалка с YouTube на Go"
   };
 

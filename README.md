@@ -4,13 +4,25 @@
 
 **English** | [Русский](#русский)
 
-An audio-first YouTube downloader in Go. It downloads the audio track,
-converts it with ffmpeg when needed, writes title/artist tags and puts the
-file into `~/Music`. Video download is available on request (`--video`,
-bestvideo+bestaudio merged by stream copy). Small, opinionated, and
-deliberately *not* yt-dlp — see [Why not yt-dlp](#why-not-yt-dlp).
+An audio-first YouTube downloader in Go — the subset of yt-dlp most people
+actually use: audio and video downloads from YouTube, nothing else. It
+downloads the audio track (or bestvideo+bestaudio for `--video`), converts
+or merges with ffmpeg, writes title/artist tags and puts the file into
+`~/Music`. Small, opinionated, and deliberately *not* yt-dlp — see
+[Why not yt-dlp](#why-not-yt-dlp).
 
-## Build
+## Get it
+
+Prebuilt stripped binaries for Linux amd64/arm64 are on the
+[releases page](https://github.com/Andrew1284prod/ytdlp-go/releases):
+
+```sh
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.0/ytdlp-go_linux_amd64
+chmod +x ytdlp-go
+mv ytdlp-go ~/.local/bin/
+```
+
+Or build from source (Go 1.22+):
 
 Requirements: Go 1.22+ to build. At runtime: `ffmpeg` for audio conversion
 and video merging (not needed for `--audio-format orig`), `yt-dlp` only as
@@ -122,16 +134,23 @@ ytdlp-go figures are the **stripped** release build):
 |---|---|---|
 | Size on disk | **6.9 MiB**, one binary | 39.5 MiB standalone bundle; 31.7 MiB Python package + interpreter |
 | Peak RAM, `--version` | ~5.5 MiB | ~49 MiB (Python), ~60 MiB (bundle) |
-| Peak RAM, downloading the same 3.3 MiB track | ~12 MiB | ~73 MiB (Python), ~84 MiB (bundle) |
+| Peak RAM, downloading the same 3.3 MiB audio track | ~12 MiB | ~73 MiB (Python), ~84 MiB (bundle) |
+| Peak RAM, downloading 360p video (merged) | ~37 MiB | ~72 MiB (Python, measured) |
+| Video quality | highest available up to `--max-height` (1080p download verified end-to-end; 4K format picking verified) | everything, incl. re-encode, subtitles, live |
+| 403 behaviour | walked automatically: next format/pair, then the other source — a hard 403 failure after all retries was rare in testing | depends on client/PO-token; may need player-client args, cookies, impersonation or an update |
 | Startup (`--version` wall time) | ~3 ms | ~0.41 s (Python), ~0.95 s (bundle) |
 | Runtime / dependencies | none (static Go); ffmpeg only for conversion | Python 3; ffmpeg for merging/extraction |
 | Scope | YouTube audio (the point) + video on request; nothing else | 1000+ sites, video, subtitles, everything |
 | Code shipped | ~2.5k lines, 1 Go file (+ tests) | ~241k lines, 1044 `.py` files (installed package) |
 
-RAM/startup/download numbers: median of 5 (startup) / 3 (download) runs,
-yt-dlp 2026.12.06 (system Python install) and 2026.12.12 (standalone
-bundle), same 3.3 MiB itag-140 track for both tools. Network timings vary;
-RAM figures were stable across runs.
+RAM/startup/download numbers: median of 5 (startup) / 3 (audio download) /
+2 (video download) runs, yt-dlp 2026.12.06 (system Python install) and
+2026.12.12 (standalone bundle), same 3.3 MiB itag-140 track for both tools
+(audio) and the same 360p merged download (video). Network timings vary;
+RAM figures were stable across runs. The 403 row reflects the author's
+testing: initial 403s on one format family are common enough, but the
+automatic walk to the next format/pair/source usually lands a servable
+stream, so end users rarely see a hard failure.
 
 The philosophy differs too: opinionated defaults (mp3 into `~/Music`,
 numbered playlists) instead of a universal extractor framework. If you
@@ -151,13 +170,25 @@ own risk, only where allowed.
 
 ## Русский
 
-Аудио-доминирующая скачивалка с YouTube на Go. Качает аудиодорожку,
-при необходимости конвертирует её ffmpeg-ом, пишет теги title/artist и
-кладёт файл в `~/Music`. Видео качается по запросу (`--video`:
-bestvideo+bestaudio, склейка stream copy). Маленькая, с мнением, и
+Аудио-доминирующая скачивалка с YouTube на Go — тот поднабор yt-dlp,
+которым на практике пользуется большинство: аудио и видео с YouTube,
+больше ничего. Качает аудиодорожку (или bestvideo+bestaudio при
+`--video`), при необходимости конвертирует/склеивает ffmpeg-ом, пишет
+теги title/artist и кладёт файл в `~/Music`. Маленькая, с мнением, и
 намеренно *не* yt-dlp — см. [«Почему не yt-dlp»](#почему-не-yt-dlp).
 
-### Сборка
+### Забрать себе
+
+Готовые стрипнутые бинари для Linux amd64/arm64 лежат на
+[странице релизов](https://github.com/Andrew1284prod/ytdlp-go/releases):
+
+```sh
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.0/ytdlp-go_linux_amd64
+chmod +x ytdlp-go
+mv ytdlp-go ~/.local/bin/
+```
+
+Или собери из исходников (Go 1.22+):
 
 Нужно: Go 1.22+ для сборки. В рантайме: `ffmpeg` для конвертации аудио и
 склейки видео (не нужен при `--audio-format orig`), `yt-dlp` только как
@@ -268,17 +299,23 @@ ytdlp-go — **стрипнутая** релизная сборка):
 |---|---|---|
 | Размер на диске | **6.9 MiB**, один бинарь | 39.5 MiB бандл; 31.7 MiB Python-пакет + интерпретатор |
 | Пик RAM, `--version` | ~5.5 MiB | ~49 MiB (Python), ~60 MiB (бандл) |
-| Пик RAM, скачивание того же трека на 3.3 MiB | ~12 MiB | ~73 MiB (Python), ~84 MiB (бандл) |
+| Пик RAM, скачивание того же аудио-трека на 3.3 MiB | ~12 MiB | ~73 MiB (Python), ~84 MiB (бандл) |
+| Пик RAM, скачивание видео 360p (склеенного) | ~37 MiB | ~72 MiB (Python, замерено) |
+| Качество видео | самое высокое доступное до `--max-height` (1080p проверено сквозным скачиванием; выбор 4K проверен) | всё, включая перекодировку, субтитры и live |
+| Поведение при 403 | автоматический обход: следующий формат/пара, потом другой источник — жёсткий отказ после всех попыток в тестах был редок | зависит от клиента/PO-токена; могут понадобиться аргументы player-client, куки, impersonation или обновление |
 | Старт (`--version`, стеновое время) | ~3 мс | ~0.41 с (Python), ~0.95 с (бандл) |
 | Рантайм / зависимости | нет (статический Go); ffmpeg только для конвертации | Python 3; ffmpeg для склейки/извлечения |
 | Область | YouTube: аудио (суть) + видео по запросу; больше ничего | 1000+ сайтов, видео, субтитры, всё |
 | Код в поставке | ~2.5 тыс. строк, 1 файл Go (+ тесты) | ~241 тыс. строк, 1044 `.py` файла (установленный пакет) |
 
-Цифры RAM/старта/скачивания: медиана из 5 (старт) / 3 (скачивание)
-запусков, yt-dlp 2026.12.06 (системная Python-установка) и 2026.12.12
-(отдельный бандл), один и тот же трек itag-140 на 3.3 MiB для обоих
-инструментов. Сетевые времена плавают; RAM была стабильна от запуска
-к запуску.
+Цифры RAM/старта/скачивания: медиана из 5 (старт) / 3 (аудио) /
+2 (видео) запусков, yt-dlp 2026.12.06 (системная Python-установка) и
+2026.12.12 (отдельный бандл), один и тот же трек itag-140 на 3.3 MiB для
+обоих инструментов (аудио) и то же склеенное скачивание 360p (видео).
+Сетевые времена плавают; RAM была стабильна от запуска к запуску. Строка
+про 403 — по тестам автора: начальные 403 на одном семействе форматов
+бывают, но автоматический обход на следующий формат/пару/источник обычно
+находит отдаваемый поток, поэтому жёсткий отказ пользователь видит редко.
 
 Философия тоже другая: мнение по умолчанию (mp3 в `~/Music`,
 пронумерованные плейлисты) вместо универсального экстракторного

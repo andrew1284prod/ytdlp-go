@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ytdlp-go — audio-first YouTube downloader in Go</title>
-  <meta name="description" content="ytdlp-go is a tiny audio-first YouTube downloader in Go: native Innertube resolver, bounded-range downloads, ffmpeg conversion, video on request. Inspired by yt-dlp, deliberately not yt-dlp.">
+  <title>ytdlp-go — audio &amp; video YouTube downloader in Go</title>
+  <meta name="description" content="ytdlp-go is a tiny audio-first YouTube downloader in Go: audio and video downloads, native Innertube resolver, bounded-range downloads, ffmpeg conversion. Inspired by yt-dlp, deliberately not yt-dlp.">
   <link rel="icon" href="assets/logo.svg?v=2" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +39,7 @@
         <div class="hero-text">
           <p class="eyebrow" data-en="AUDIO-ONLY · YOUTUBE · GO" data-ru="ТОЛЬКО АУДИО · YOUTUBE · GO">AUDIO-ONLY · YOUTUBE · GO</p>
           <h1 data-en="Just the audio. Nothing else." data-ru="Только аудио. Больше ничего.">Just the audio. Nothing else.</h1>
-          <p class="hero-sub" data-en="A tiny Go program inspired by the yt-dlp idea, built audio-first: paste a link — get a tagged mp3 (or opus, flac, m4a) in your Music folder. Video only when you explicitly ask for it (--video, merged by stream copy). One static binary, zero dependencies, no Python." data-ru="Маленькая программа на Go, вдохновлённая идеей yt-dlp и построенная вокруг аудио: вставляешь ссылку — получаешь mp3 (или opus, flac, m4a) с тегами в папке Музыка. Видео — только когда явно попросишь (--video, склейка stream copy). Один статический бинарь, ноль зависимостей, никакого Python.">A tiny Go program inspired by the yt-dlp idea, built audio-first: paste a link — get a tagged mp3 in your Music folder. Video only when you explicitly ask. One static binary, zero dependencies, no Python.</p>
+          <p class="hero-sub" data-en="A tiny Go program inspired by the yt-dlp idea, built audio-first: paste a link — get a tagged mp3 (or opus, flac, m4a) in your Music folder. Need video? Ask explicitly (--video --max-height 1080) and it downloads and merges both streams. One static binary, zero dependencies, no Python." data-ru="Маленькая программа на Go, вдохновлённая идеей yt-dlp и построенная вокруг аудио: вставляешь ссылку — получаешь mp3 (или opus, flac, m4a) с тегами в папке Музыка. Нужно видео? Попроси явно (--video --max-height 1080) — скачает и склеит оба потока. Один статический бинарь, ноль зависимостей, никакого Python.">A tiny Go program inspired by the yt-dlp idea, built audio-first: link in — tagged mp3 out. Video when you explicitly ask. One static binary, no Python.</p>
           <div class="hero-buttons">
             <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer">
               <span data-en="Get the code" data-ru="Код на GitHub">Get the code</span><span aria-hidden="true">↗</span>
@@ -50,7 +50,7 @@
             <div class="stat"><strong>6.9 MiB</strong><span data-en="stripped binary" data-ru="стрипнутый бинарь">stripped binary</span></div>
             <div class="stat"><strong>0</strong><span data-en="dependencies" data-ru="зависимостей">dependencies</span></div>
             <div class="stat"><strong>6</strong><span data-en="audio outputs" data-ru="аудиоформатов на выход">audio outputs</span></div>
-            <div class="stat"><strong>1</strong><span data-en="job: audio" data-ru="одна задача: аудио">job: audio</span></div>
+            <div class="stat"><strong>1080p</strong><span data-en="video verified" data-ru="видео проверено">video verified</span></div>
           </div>
         </div>
         <div class="terminal" aria-hidden="true">
@@ -93,8 +93,8 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           </article>
           <article class="card">
             <span class="card-icon">↻</span>
-            <h3 data-en="Resume and retries" data-ru="Resume и ретраи">Resume and retries</h3>
-            <p data-en="Downloads in bounded 10 MiB range chunks with .part resume, skip-existing, and a 403 walk: next format, then the other source. Interrupt it — pick it back up." data-ru="Скачивание ограниченными Range-чанками по 10 MiB с resume по .part, пропуском готового и обходом 403: следующий формат, потом другой источник. Прервал — продолжил.">Bounded 10 MiB range chunks, .part resume, skip-existing, and a 403 walk across formats and sources.</p>
+            <h3 data-en="Resume, retries, rare 403s" data-ru="Resume, ретраи, редкие 403">Resume, retries, rare 403s</h3>
+            <p data-en="Bounded 10 MiB range chunks with .part resume and skip-existing. And 403s you almost never see: initial 403s get walked automatically — next format or pair, then the other source — and in testing a hard 403 failure after all retries was rare." data-ru="Ограниченные Range-чанки по 10 MiB с resume по .part и пропуском готового. И 403, которых почти не видно: начальные 403 обходятся автоматически — следующий формат или пара, потом другой источник, — а жёсткий отказ после всех попыток в тестах был редок.">Bounded chunks, .part resume — and 403s walked automatically across formats and sources; hard failures were rare in testing.</p>
           </article>
           <article class="card">
             <span class="card-icon">▣</span>
@@ -158,6 +158,21 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
                 <th data-en="Peak RAM, downloading" data-ru="Пик RAM, скачивание">Peak RAM, downloading</th>
                 <td data-en="~12 MiB (same 3.3 MiB track)" data-ru="~12 MiB (тот же трек на 3.3 MiB)">~12 MiB (same 3.3 MiB track)</td>
                 <td data-en="~73 MiB (Python), ~84 MiB (bundle)" data-ru="~73 MiB (Python), ~84 MiB (бандл)">~73 MiB (Python), ~84 MiB (bundle)</td>
+              </tr>
+              <tr>
+                <th data-en="Peak RAM, video 360p" data-ru="Пик RAM, видео 360p">Peak RAM, video 360p</th>
+                <td data-en="~37 MiB (merged download)" data-ru="~37 MiB (склеенное скачивание)">~37 MiB (merged download)</td>
+                <td data-en="~72 MiB (Python, measured)" data-ru="~72 MiB (Python, замерено)">~72 MiB (Python, measured)</td>
+              </tr>
+              <tr>
+                <th data-en="Video quality" data-ru="Качество видео">Video quality</th>
+                <td data-en="Highest available up to --max-height; 1080p download verified, 4K pick verified" data-ru="Самое высокое доступное до --max-height; 1080p проверено скачиванием, выбор 4K проверен">Highest available up to --max-height; 1080p verified</td>
+                <td data-en="Everything, incl. re-encode, subtitles, live" data-ru="Всё, включая перекодировку, субтитры и live">Everything, incl. re-encode, subtitles, live</td>
+              </tr>
+              <tr>
+                <th data-en="403 behaviour" data-ru="Поведение при 403">403 behaviour</th>
+                <td data-en="Walked automatically (next format/pair → other source); hard failures rare in testing" data-ru="Обход автоматически (след. формат/пара → другой источник); жёсткие отказы в тестах редки">Walked automatically; hard failures rare in testing</td>
+                <td data-en="Depends on client/PO-token; may need player args, cookies or an update" data-ru="Зависит от клиента/PO-токена; могут понадобиться аргументы, куки или обновление">Depends on client/PO-token; may need args, cookies or an update</td>
               </tr>
               <tr>
                 <th data-en="Startup, --version" data-ru="Старт, --version">Startup, --version</th>
@@ -233,8 +248,9 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
 cd ytdlp-go
 go build -ldflags="-s -w" -o ytdlp-go .</code></pre>
         <div class="hero-buttons hero-buttons-center">
-          <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer"><span data-en="Open the repository" data-ru="Открыть репозиторий">Open the repository</span><span aria-hidden="true">↗</span></a>
-          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go#readme" target="_blank" rel="noreferrer"><span data-en="Read the docs" data-ru="Читать документацию">Read the docs</span><span aria-hidden="true">↗</span></a>
+          <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.0/ytdlp-go_linux_amd64" target="_blank" rel="noreferrer"><span data-en="Linux amd64 binary" data-ru="Бинарь Linux amd64">Linux amd64 binary</span><span aria-hidden="true">↓</span></a>
+          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.0/ytdlp-go_linux_arm64" target="_blank" rel="noreferrer"><span data-en="Linux arm64 binary" data-ru="Бинарь Linux arm64">Linux arm64 binary</span><span aria-hidden="true">↓</span></a>
+          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer"><span data-en="Repository" data-ru="Репозиторий">Repository</span><span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
