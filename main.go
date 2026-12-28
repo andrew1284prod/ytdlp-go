@@ -186,7 +186,7 @@ func main() {
 		return
 	}
 	if cfg.showVersion {
-		fmt.Println("ytdlp-go " + version + " (audio)")
+		fmt.Println("ytdlp-go " + version)
 		return
 	}
 	if err != nil {
