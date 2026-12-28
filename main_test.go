@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,6 +189,48 @@ func TestResolveMissingArgsNonTTY(t *testing.T) {
 	cfg.audioFormatSet = false
 	if err := resolveMissingArgs(); err == nil {
 		t.Error("--video without --max-height and no TTY must error")
+	}
+}
+
+func TestResolveNativeRetriesWithVisitorData(t *testing.T) {
+	var sawVDInBody, sawVDInHeader bool
+	requests := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		var body struct {
+			Context struct {
+				Client struct {
+					VisitorData string `json:"visitorData"`
+				} `json:"client"`
+			} `json:"context"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		if body.Context.Client.VisitorData == "" {
+			// LOGIN_REQUIRED, but the response still carries a visitorData.
+			_, _ = w.Write([]byte(`{"responseContext":{"visitorData":"VD123"},"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}`))
+			return
+		}
+		sawVDInBody = body.Context.Client.VisitorData == "VD123"
+		sawVDInHeader = r.Header.Get("X-Goog-Visitor-Id") == "VD123"
+		_, _ = w.Write([]byte(`{"responseContext":{"visitorData":"VD123"},"playabilityStatus":{"status":"OK"},"videoDetails":{"videoId":"x","title":"T","lengthSeconds":"100"},"streamingData":{"adaptiveFormats":[{"itag":140,"url":"https://example.invalid/a","mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","bitrate":130000,"contentLength":"1234"}]}}`))
+	}))
+	defer srv.Close()
+
+	oldURLs, oldCfg := innertubePlayerURLs, cfg
+	defer func() { innertubePlayerURLs, cfg = oldURLs, oldCfg }()
+	innertubePlayerURLs = []string{srv.URL}
+	cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+
+	res, err := resolveNative("x")
+	if err != nil {
+		t.Fatalf("resolveNative: %v", err)
+	}
+	if res.Source != "native" || len(res.Formats) != 1 || res.Formats[0].ID != "140" {
+		t.Errorf("unexpected resolve: %+v formats=%+v", res, res.Formats)
+	}
+	if requests != 2 || !sawVDInBody || !sawVDInHeader {
+		t.Errorf("requests=%d vdInBody=%v vdInHeader=%v, want 2/true/true", requests, sawVDInBody, sawVDInHeader)
 	}
 }
 

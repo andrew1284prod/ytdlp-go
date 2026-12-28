@@ -17,7 +17,7 @@ Prebuilt stripped binaries for Linux amd64/arm64 are on the
 [releases page](https://github.com/Andrew1284prod/ytdlp-go/releases):
 
 ```sh
-curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.0/ytdlp-go_linux_amd64
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.1/ytdlp-go_linux_amd64
 chmod +x ytdlp-go
 mv ytdlp-go ~/.local/bin/
 ```
@@ -183,7 +183,7 @@ own risk, only where allowed.
 [странице релизов](https://github.com/Andrew1284prod/ytdlp-go/releases):
 
 ```sh
-curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.0/ytdlp-go_linux_amd64
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.1/ytdlp-go_linux_amd64
 chmod +x ytdlp-go
 mv ytdlp-go ~/.local/bin/
 ```

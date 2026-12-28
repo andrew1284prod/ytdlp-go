@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const version = "0.3.0"
+const version = "0.3.1"
 
 type config struct {
 	resolver       string // auto|native|ytdlp
@@ -75,6 +75,9 @@ type innertubeFormat struct {
 }
 
 type playerResponse struct {
+	ResponseContext struct {
+		VisitorData string `json:"visitorData"`
+	} `json:"responseContext"`
 	PlayabilityStatus struct {
 		Status string `json:"status"`
 		Reason string `json:"reason"`
@@ -957,34 +960,50 @@ func resolveNative(id string) (*resolvedTrack, error) {
 			"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"},
 		{map[string]any{"clientName": "ANDROID_VR", "clientVersion": "1.65.10", "deviceMake": "Oculus", "deviceModel": "Quest 3", "osName": "Android", "osVersion": "12L", "hl": "en", "gl": "US"},
 			"com.google.android.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; en_US)"},
-		{map[string]any{"clientName": "ANDROID", "clientVersion": "19.44.38", "androidSdkVersion": 30, "hl": "en", "gl": "US"},
-			"com.google.android.youtube/19.44.38 (Linux; U; Android 11)"},
-		{map[string]any{"clientName": "MWEB", "clientVersion": "2.20241202.07.00", "hl": "en", "gl": "US"},
-			"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},
+		{map[string]any{"clientName": "ANDROID", "clientVersion": "20.10.38", "androidSdkVersion": 35, "hl": "en", "gl": "US"},
+			"com.google.android.youtube/20.10.38 (Linux; U; Android 15)"},
+		{map[string]any{"clientName": "IOS", "clientVersion": "20.10.5", "deviceMake": "Apple", "deviceModel": "iPhone16,2", "osName": "iPhone OS", "osVersion": "18.1", "hl": "en", "gl": "US"},
+			"com.google.ios.youtube/20.10.5 (iPhone16,2; U; CPU iPhone OS 18_1 like Mac OS X;)"},
 	}
+	// VISIONOS/ANDROID_VR answer LOGIN_REQUIRED ("confirm you're not a
+	// bot") when no visitorData is sent (verified 2026-12-29; before that
+	// they answered OK without one). Every player response carries a fresh
+	// visitorData in responseContext - even a LOGIN_REQUIRED one - so
+	// capture it and retry the same client with it. One capture then
+	// serves all remaining clients (and works across clients).
 	var lastErr error
+	var visitorData string
 	for _, c := range clients {
-		pr, err := innertubePlayer(id, c.client, c.ua)
-		if err != nil {
-			lastErr = err
-			continue
+		for attempt := 0; attempt < 2; attempt++ {
+			usedVD := visitorData
+			pr, err := innertubePlayer(id, c.client, c.ua, usedVD)
+			if err != nil {
+				lastErr = err
+				break
+			}
+			if vd := pr.ResponseContext.VisitorData; vd != "" {
+				visitorData = vd
+			}
+			status := pr.PlayabilityStatus.Status
+			if status != "" && status != "OK" {
+				lastErr = fmt.Errorf("playability: %s (%s)", status, pr.PlayabilityStatus.Reason)
+				if visitorData != usedVD {
+					continue // retry this client with the captured visitorData
+				}
+				break
+			}
+			res := resolvedFromPlayer(id, pr)
+			if len(res.Formats) == 0 {
+				lastErr = errors.New("no direct formats found (signatureCipher?)")
+				break
+			}
+			if _, err := pickFormat(res); err != nil {
+				lastErr = err
+				break
+			}
+			res.Source = "native"
+			return res, nil
 		}
-		status := pr.PlayabilityStatus.Status
-		if status != "" && status != "OK" {
-			lastErr = fmt.Errorf("playability: %s (%s)", status, pr.PlayabilityStatus.Reason)
-			continue
-		}
-		res := resolvedFromPlayer(id, pr)
-		if len(res.Formats) == 0 {
-			lastErr = errors.New("no direct formats found (signatureCipher?)")
-			continue
-		}
-		if _, err := pickFormat(res); err != nil {
-			lastErr = err
-			continue
-		}
-		res.Source = "native"
-		return res, nil
 	}
 	if lastErr == nil {
 		lastErr = errors.New("no playable stream found")
@@ -1048,9 +1067,21 @@ func resolvedFromPlayer(id string, pr *playerResponse) *resolvedTrack {
 	return res
 }
 
-func innertubePlayer(videoID string, client map[string]any, ua string) (*playerResponse, error) {
+var innertubePlayerURLs = []string{
+	"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
+	"https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+}
+
+func innertubePlayer(videoID string, client map[string]any, ua, visitorData string) (*playerResponse, error) {
+	cli := make(map[string]any, len(client)+1)
+	for k, v := range client {
+		cli[k] = v
+	}
+	if visitorData != "" {
+		cli["visitorData"] = visitorData
+	}
 	body := map[string]any{
-		"context":        map[string]any{"client": client},
+		"context":        map[string]any{"client": cli},
 		"videoId":        videoID,
 		"contentCheckOk": true,
 		"racyCheckOk":    true,
@@ -1059,10 +1090,7 @@ func innertubePlayer(videoID string, client map[string]any, ua string) (*playerR
 	if err != nil {
 		return nil, err
 	}
-	endpoints := []string{
-		"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
-		"https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-	}
+	endpoints := innertubePlayerURLs
 	var lastErr error
 	for _, ep := range endpoints {
 		req, err := http.NewRequest("POST", ep, bytes.NewReader(b))
@@ -1072,6 +1100,9 @@ func innertubePlayer(videoID string, client map[string]any, ua string) (*playerR
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("User-Agent", ua)
+		if visitorData != "" {
+			req.Header.Set("X-Goog-Visitor-Id", visitorData)
+		}
 		resp, err := httpClient.Do(req)
 		if err != nil {
 			lastErr = err
