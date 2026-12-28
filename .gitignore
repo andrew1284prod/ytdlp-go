@@ -1,0 +1,15 @@
+# Built binary (publish via GitHub Releases, not git)
+/ytdlp-go
+*.exe
+
+# Local agent notes, not part of the project
+bugreports.aitxt
+
+# Download leftovers
+*.part
+*.tmp.*
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
