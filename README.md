@@ -96,15 +96,28 @@ Exit codes: `0` all ok, `1` something failed, `2` bad flag.
 
 ## Why not yt-dlp?
 
-Because this is a different trade-off, not a replacement:
+Because this is a different trade-off, not a replacement. Measured on the
+same machine (Dec 2026, peak RSS via `getrusage`, median of repeated runs;
+ytdlp-go figures are the **stripped** release build):
 
-- **Size/runtime:** one static Go binary, 10.1 MiB (6.9 MiB stripped),
-  no Python. yt-dlp is 39.5 MiB as a PyInstaller bundle (31.7 MiB as a
-  Python package, plus the interpreter).
-- **Scope:** YouTube audio only, by design. yt-dlp supports 1000+ sites
-  and every media pipeline imaginable — if you need that, use yt-dlp.
-- **Philosophy:** opinionated defaults (mp3 into `~/Music`, numbered
-  playlists) instead of a universal extractor framework.
+| Metric | ytdlp-go (stripped) | yt-dlp |
+|---|---|---|
+| Size on disk | **6.9 MiB**, one binary | 39.5 MiB standalone bundle; 31.7 MiB Python package + interpreter |
+| Peak RAM, `--version` | ~5.5 MiB | ~49 MiB (Python), ~60 MiB (bundle) |
+| Peak RAM, downloading the same 3.3 MiB track | ~12 MiB | ~73 MiB (Python), ~84 MiB (bundle) |
+| Startup (`--version` wall time) | ~3 ms | ~0.41 s (Python), ~0.95 s (bundle) |
+| Runtime / dependencies | none (static Go); ffmpeg only for conversion | Python 3; ffmpeg for merging/extraction |
+| Scope | YouTube audio only, by design | 1000+ sites, video, subtitles, everything |
+| Code shipped | ~1.9k lines, 1 Go file (+ tests) | ~241k lines, 1044 `.py` files (installed package) |
+
+RAM/startup/download numbers: median of 5 (startup) / 3 (download) runs,
+yt-dlp 2026.12.06 (system Python install) and 2026.12.12 (standalone
+bundle), same 3.3 MiB itag-140 track for both tools. Network timings vary;
+RAM figures were stable across runs.
+
+The philosophy differs too: opinionated defaults (mp3 into `~/Music`,
+numbered playlists) instead of a universal extractor framework. If you
+need 1000+ sites, use yt-dlp — seriously.
 
 The CLI deliberately feels familiar to yt-dlp users (`-o`, `-P`, `-x`,
 `--audio-format`, `--playlist-items`) — inspired by yt-dlp, not affiliated
@@ -212,15 +225,29 @@ go build -ldflags="-s -w" -o ytdlp-go .
 
 ### Почему не yt-dlp?
 
-Потому что это другой компромисс, а не замена:
+Потому что это другой компромисс, а не замена. Замеры на одной машине
+(дек. 2026, пик RSS через `getrusage`, медиана повторных запусков; цифры
+ytdlp-go — **стрипнутая** релизная сборка):
 
-- **Размер/рантайм:** один статический Go-бинарь, 10.1 MiB (6.9 MiB
-  стрипнутый), без Python. yt-dlp — 39.5 MiB бандлом PyInstaller
-  (31.7 MiB пакетом, плюс интерпретатор).
-- **Область:** только аудио с YouTube, по дизайну. yt-dlp поддерживает
-  1000+ сайтов и любые медиа-конвейеры — нужно это, берите yt-dlp.
-- **Философия:** мнение по умолчанию (mp3 в `~/Music`, пронумерованные
-  плейлисты) вместо универсального экстракторного фреймворка.
+| Метрика | ytdlp-go (стрипнутый) | yt-dlp |
+|---|---|---|
+| Размер на диске | **6.9 MiB**, один бинарь | 39.5 MiB бандл; 31.7 MiB Python-пакет + интерпретатор |
+| Пик RAM, `--version` | ~5.5 MiB | ~49 MiB (Python), ~60 MiB (бандл) |
+| Пик RAM, скачивание того же трека на 3.3 MiB | ~12 MiB | ~73 MiB (Python), ~84 MiB (бандл) |
+| Старт (`--version`, стеновое время) | ~3 мс | ~0.41 с (Python), ~0.95 с (бандл) |
+| Рантайм / зависимости | нет (статический Go); ffmpeg только для конвертации | Python 3; ffmpeg для склейки/извлечения |
+| Область | только аудио с YouTube, по дизайну | 1000+ сайтов, видео, субтитры, всё |
+| Код в поставке | ~1.9 тыс. строк, 1 файл Go (+ тесты) | ~241 тыс. строк, 1044 `.py` файла (установленный пакет) |
+
+Цифры RAM/старта/скачивания: медиана из 5 (старт) / 3 (скачивание)
+запусков, yt-dlp 2026.12.06 (системная Python-установка) и 2026.12.12
+(отдельный бандл), один и тот же трек itag-140 на 3.3 MiB для обоих
+инструментов. Сетевые времена плавают; RAM была стабильна от запуска
+к запуску.
+
+Философия тоже другая: мнение по умолчанию (mp3 в `~/Music`,
+пронумерованные плейлисты) вместо универсального экстракторного
+фреймворка. Нужно 1000+ сайтов — берите yt-dlp, серьёзно.
 
 CLI намеренно знаком пользователям yt-dlp (`-o`, `-P`, `-x`,
 `--audio-format`, `--playlist-items`) — вдохновлено yt-dlp, аффилиации нет.

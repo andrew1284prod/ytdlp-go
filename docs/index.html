@@ -47,7 +47,7 @@
             <a class="btn btn-ghost" href="#how" data-en="How it works" data-ru="Как устроено">How it works</a>
           </div>
           <div class="hero-stats">
-            <div class="stat"><strong>10.1 MiB</strong><span data-en="single binary" data-ru="один бинарь">single binary</span></div>
+            <div class="stat"><strong>6.9 MiB</strong><span data-en="stripped binary" data-ru="стрипнутый бинарь">stripped binary</span></div>
             <div class="stat"><strong>0</strong><span data-en="dependencies" data-ru="зависимостей">dependencies</span></div>
             <div class="stat"><strong>6</strong><span data-en="audio outputs" data-ru="аудиоформатов на выход">audio outputs</span></div>
             <div class="stat"><strong>1</strong><span data-en="job: audio" data-ru="одна задача: аудио">job: audio</span></div>
@@ -145,9 +145,24 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
             </thead>
             <tbody>
               <tr>
-                <th data-en="Size" data-ru="Размер">Size</th>
-                <td data-en="10.1 MiB binary (6.9 MiB stripped)" data-ru="10.1 MiB бинарь (6.9 MiB стрипнутый)">10.1 MiB binary (6.9 MiB stripped)</td>
-                <td data-en="39.5 MiB PyInstaller bundle, or 31.7 MiB Python package + Python" data-ru="39.5 MiB бандл PyInstaller или 31.7 MiB Python-пакет + Python">39.5 MiB PyInstaller bundle, or 31.7 MiB Python package + Python</td>
+                <th data-en="Size on disk" data-ru="Размер на диске">Size on disk</th>
+                <td data-en="6.9 MiB, single stripped binary" data-ru="6.9 MiB, один стрипнутый бинарь">6.9 MiB, single stripped binary</td>
+                <td data-en="39.5 MiB standalone bundle; 31.7 MiB Python package + interpreter" data-ru="39.5 MiB отдельный бандл; 31.7 MiB Python-пакет + интерпретатор">39.5 MiB standalone bundle; 31.7 MiB Python package + interpreter</td>
+              </tr>
+              <tr>
+                <th data-en="Peak RAM, --version" data-ru="Пик RAM, --version">Peak RAM, --version</th>
+                <td data-en="~5.5 MiB" data-ru="~5.5 MiB">~5.5 MiB</td>
+                <td data-en="~49 MiB (Python), ~60 MiB (bundle)" data-ru="~49 MiB (Python), ~60 MiB (бандл)">~49 MiB (Python), ~60 MiB (bundle)</td>
+              </tr>
+              <tr>
+                <th data-en="Peak RAM, downloading" data-ru="Пик RAM, скачивание">Peak RAM, downloading</th>
+                <td data-en="~12 MiB (same 3.3 MiB track)" data-ru="~12 MiB (тот же трек на 3.3 MiB)">~12 MiB (same 3.3 MiB track)</td>
+                <td data-en="~73 MiB (Python), ~84 MiB (bundle)" data-ru="~73 MiB (Python), ~84 MiB (бандл)">~73 MiB (Python), ~84 MiB (bundle)</td>
+              </tr>
+              <tr>
+                <th data-en="Startup, --version" data-ru="Старт, --version">Startup, --version</th>
+                <td data-en="~3 ms" data-ru="~3 мс">~3 ms</td>
+                <td data-en="~0.41 s (Python), ~0.95 s (bundle)" data-ru="~0.41 с (Python), ~0.95 с (бандл)">~0.41 s (Python), ~0.95 s (bundle)</td>
               </tr>
               <tr>
                 <th data-en="Runtime" data-ru="Рантайм">Runtime</th>
@@ -165,6 +180,11 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
                 <td data-en="Python; ffmpeg for merging/extraction" data-ru="Python; ffmpeg для склейки и извлечения">Python; ffmpeg for merging/extraction</td>
               </tr>
               <tr>
+                <th data-en="Code shipped" data-ru="Код в поставке">Code shipped</th>
+                <td data-en="~1.9k lines, 1 Go file (+ tests)" data-ru="~1.9 тыс. строк, 1 файл Go (+ тесты)">~1.9k lines, 1 Go file (+ tests)</td>
+                <td data-en="~241k lines, 1044 .py files (installed package)" data-ru="~241 тыс. строк, 1044 .py файла (установленный пакет)">~241k lines, 1044 .py files (installed package)</td>
+              </tr>
+              <tr>
                 <th data-en="Feel" data-ru="Характер">Feel</th>
                 <td data-en="Opinionated defaults: mp3 into ~/Music, numbered playlists" data-ru="Мнение по умолчанию: mp3 в ~/Music, пронумерованные плейлисты">Opinionated defaults: mp3 into ~/Music, numbered playlists</td>
                 <td data-en="Universal framework, infinitely configurable" data-ru="Универсальный фреймворк, настраивается бесконечно">Universal framework, infinitely configurable</td>
@@ -172,6 +192,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
             </tbody>
           </table>
         </div>
+        <p class="note" data-en="* Measured Dec 2026 on one machine: peak RSS via getrusage; median of 5 startup runs and 3 download runs of the same 3.3 MiB track; yt-dlp measured as the system Python install (2026.12.06) and the standalone bundle (2026.12.12); ytdlp-go as the stripped build (go build -ldflags=-s -w). Network timings vary; RAM was stable run to run." data-ru="* Замеры — дек. 2026 на одной машине: пик RSS через getrusage; медиана из 5 запусков на старте и 3 скачиваний одного трека на 3.3 MiB; yt-dlp мерялся как системная Python-установка (2026.12.06) и отдельный бандл (2026.12.12); ytdlp-go — стрипнутая сборка (go build -ldflags=-s -w). Сетевые времена плавают; RAM от запуска к запуску стабильна.">* Measured Dec 2026 on one machine: peak RSS via getrusage, median of repeated runs, same 3.3 MiB track; ytdlp-go stripped.</p>
         <p class="note" data-en="The CLI deliberately feels familiar to yt-dlp users — -o, -P, -x, --audio-format, --playlist-items — so the muscle memory transfers. The insides, the scope and the binary are a different animal." data-ru="CLI намеренно знаком пользователям yt-dlp — -o, -P, -x, --audio-format, --playlist-items — мышечная память переносится напрямую. А внутри, по охвату и по бинарю это совсем другой зверь.">The CLI deliberately feels familiar to yt-dlp users (-o, -P, --audio-format…) — the insides are a different animal.</p>
       </div>
     </section>
@@ -224,6 +245,22 @@ go build -ldflags="-s -w" -o ytdlp-go .</code></pre>
       <p class="footer-mut">MIT · Go · <span data-en="Built because mp3s should not need a framework." data-ru="Собрано потому, что mp3 не нужен фреймворк.">Built because mp3s should not need a framework.</span></p>
     </div>
   </footer>
+
+  <div class="tmux-bar" aria-hidden="true">
+    <span class="tmux-session">ytdlp-go</span>
+    <span class="tmux-windows">
+      <span class="active" data-en="0:hero*" data-ru="0:главная*">0:hero*</span>
+      <span data-en="1:features" data-ru="1:возможности">1:features</span>
+      <span data-en="2:how" data-ru="2:устройство">2:how</span>
+      <span data-en="3:why" data-ru="3:почему">3:why</span>
+      <span data-en="4:usage" data-ru="4:использование">4:usage</span>
+    </span>
+    <span class="tmux-right">
+      <span>main</span>
+      <span id="clock">--:--:--</span>
+      <span>UTF-8</span>
+    </span>
+  </div>
 
   <script src="script.js"></script>
 </body>

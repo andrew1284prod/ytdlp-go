@@ -29,4 +29,12 @@
       applyLang(lang);
     });
   }
+
+  // tmux-style status bar clock
+  var clock = document.getElementById("clock");
+  function tick() {
+    if (clock) clock.textContent = new Date().toLocaleTimeString("en-GB");
+  }
+  tick();
+  setInterval(tick, 1000);
 })();
