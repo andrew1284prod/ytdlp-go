@@ -54,8 +54,8 @@
           </div>
         </div>
         <div class="terminal" aria-hidden="true">
-          <div class="terminal-bar"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span><span class="terminal-title">ytdlp-go — native-only</span></div>
-          <pre><code><span class="tk-prompt">$</span> ./ytdlp-go --native-only --audio-format orig \
+          <div class="terminal-bar"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span><span class="terminal-title">ytdlp-go</span></div>
+          <pre><code><span class="tk-prompt">$</span> ./ytdlp-go --audio-format orig \
     https://youtube.com/watch?v=dQw4w9WgXcQ
 <span class="tk-dim">[download] Rick Astley - Never Gonna Give You Up …</span>
 <span class="tk-red">████████████████████ 100.0% of 3.3 MB (3.3 MB)</span>
@@ -74,7 +74,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           <article class="card">
             <span class="card-icon">◎</span>
             <h3 data-en="Native resolver" data-ru="Нативный резолвер">Native resolver</h3>
-            <p data-en="Talks to YouTube's Innertube player API directly (VISIONOS client). No Python, no signature deciphering in the common case — and yt-dlp is only an optional fallback." data-ru="Общается с Innertube player API напрямую (клиент VISIONOS). Ни Python, ни расшифровки сигнатур в обычном случае — а yt-dlp нужен разве что как фолбэк.">Talks to YouTube's Innertube player API directly (VISIONOS client). No Python — yt-dlp is only an optional fallback.</p>
+            <p data-en="Talks to YouTube's Innertube player API directly (VISIONOS client first, with visitorData captured from the first response). No Python, no signature deciphering in the common case — one built-in extractor, standalone." data-ru="Общается с Innertube player API напрямую (клиент VISIONOS первым, visitorData берётся из первого ответа). Ни Python, ни расшифровки сигнатур в обычном случае — один встроенный экстрактор, самостоятельный проект.">Talks to YouTube's Innertube player API directly (VISIONOS first, visitorData captured and resent). No Python — one built-in extractor, standalone.</p>
           </article>
           <article class="card">
             <span class="card-icon">♪</span>
@@ -94,7 +94,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           <article class="card">
             <span class="card-icon">↻</span>
             <h3 data-en="Resume, retries, rare 403s" data-ru="Resume, ретраи, редкие 403">Resume, retries, rare 403s</h3>
-            <p data-en="Bounded 10 MiB range chunks with .part resume and skip-existing. And 403s you almost never see: initial 403s get walked automatically — next format or pair, then the other source — and in testing a hard 403 failure after all retries was rare." data-ru="Ограниченные Range-чанки по 10 MiB с resume по .part и пропуском готового. И 403, которых почти не видно: начальные 403 обходятся автоматически — следующий формат или пара, потом другой источник, — а жёсткий отказ после всех попыток в тестах был редок.">Bounded chunks, .part resume — and 403s walked automatically across formats and sources; hard failures were rare in testing.</p>
+            <p data-en="Bounded 10 MiB range chunks with .part resume and skip-existing. And 403s you almost never see: initial 403s get walked automatically to the next format or video pair — and in testing a hard 403 failure after all retries was rare." data-ru="Ограниченные Range-чанки по 10 MiB с resume по .part и пропуском готового. И 403, которых почти не видно: начальные 403 обходятся автоматически на следующий формат или пару видео+аудио, — а жёсткий отказ после всех попыток в тестах был редок.">Bounded chunks, .part resume — and 403s walked automatically to the next format or pair; hard failures were rare in testing.</p>
           </article>
           <article class="card">
             <span class="card-icon">▣</span>
@@ -113,7 +113,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           <article class="step">
             <span class="step-num">01</span>
             <h3 data-en="Resolve the stream URL" data-ru="Найти URL потока">Resolve the stream URL</h3>
-            <p data-en="The built-in Innertube extractor asks the player API for the track. The VISIONOS client comes first because its URLs serve the whole file; ANDROID_VR/IOS/ANDROID stop with 403 after roughly the first megabyte and WEB answers UNPLAYABLE. VISIONOS also needs a visitorData nowadays — taken from the first player response and retried with. If native fails, the yt-dlp binary is the fallback — again visionos first, then its defaults." data-ru="Встроенный Innertube-экстрактор спрашивает player API. Клиент VISIONOS стоит первым, потому что его URL отдают файл целиком; ANDROID_VR/IOS/ANDROID останавливаются с 403 примерно после первого мегабайта, а WEB отвечает UNPLAYABLE. VISIONOS теперь требует ещё и visitorData — он берётся из первого ответа player API, и запрос повторяется с ним. Не вышло нативно — фолбэком работает бинарь yt-dlp: снова сначала visionos, потом его дефолты.">The built-in Innertube extractor asks the player API (VISIONOS first — URLs serve the whole file; visitorData captured and retried). Native fails? yt-dlp is the fallback.</p>
+            <p data-en="The built-in Innertube extractor asks the player API for the track. The VISIONOS client comes first because its URLs serve the whole file; ANDROID_VR/IOS/ANDROID stop with 403 after roughly the first megabyte and WEB answers UNPLAYABLE. VISIONOS also needs a visitorData nowadays — taken from the first player response and retried with. Playlists walk the same browse API. If every client fails, the tool says so." data-ru="Встроенный Innertube-экстрактор спрашивает player API. Клиент VISIONOS стоит первым, потому что его URL отдают файл целиком; ANDROID_VR/IOS/ANDROID останавливаются с 403 примерно после первого мегабайта, а WEB отвечает UNPLAYABLE. VISIONOS теперь требует ещё и visitorData — он берётся из первого ответа player API, и запрос повторяется с ним. Плейлисты обходятся тем же browse API. Если не сработал ни один клиент, программа так и сообщает.">The built-in Innertube extractor asks the player API (VISIONOS first — URLs serve the whole file; visitorData captured and retried). Playlists walk the same browse API.</p>
           </article>
           <article class="step">
             <span class="step-num">02</span>
@@ -171,7 +171,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
               </tr>
               <tr>
                 <th data-en="403 behaviour" data-ru="Поведение при 403">403 behaviour</th>
-                <td data-en="Walked automatically (next format/pair → other source); hard failures rare in testing" data-ru="Обход автоматически (след. формат/пара → другой источник); жёсткие отказы в тестах редки">Walked automatically; hard failures rare in testing</td>
+                <td data-en="Walked automatically (next format or video pair); hard failures rare in testing" data-ru="Обход автоматически (следующий формат или пара видео+аудио); жёсткие отказы в тестах редки">Walked automatically; hard failures rare in testing</td>
                 <td data-en="Depends on client/PO-token; may need player args, cookies or an update" data-ru="Зависит от клиента/PO-токена; могут понадобиться аргументы, куки или обновление">Depends on client/PO-token; may need args, cookies or an update</td>
               </tr>
               <tr>
@@ -196,7 +196,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
               </tr>
               <tr>
                 <th data-en="Core dependencies" data-ru="Зависимости для работы">Core dependencies</th>
-                <td data-en="ffmpeg (conversion only); yt-dlp optional fallback" data-ru="ffmpeg (только конвертация); yt-dlp — опциональный фолбэк">ffmpeg (conversion only); yt-dlp optional fallback</td>
+                <td data-en="ffmpeg only (conversion and merging); extractor built in" data-ru="только ffmpeg (конвертация и склейка); экстрактор встроен">ffmpeg only (conversion and merging); extractor built in</td>
                 <td data-en="Python; ffmpeg for merging/extraction" data-ru="Python; ffmpeg для склейки и извлечения">Python; ffmpeg for merging/extraction</td>
               </tr>
               <tr>
@@ -261,13 +261,13 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
       <div class="wrap download-inner">
         <p class="eyebrow" data-en="GET IT" data-ru="ЗАБРАТЬ СЕБЕ">GET IT</p>
         <h2 data-en="One binary. Build it yourself." data-ru="Один бинарь. Собери сам.">One binary. Build it yourself.</h2>
-        <p data-en="Source is MIT-licensed on GitHub. Clone, build with Go 1.22+, done. ffmpeg is needed only for format conversion; yt-dlp is needed only when the native resolver fails; mpv only for --play." data-ru="Код под MIT на GitHub. Клонируй, собери Go 1.22+, готово. ffmpeg нужен только для конвертации; yt-dlp — только когда нативный резолвер не справился; mpv — только для --play.">MIT-licensed source on GitHub. Clone, build with Go 1.22+, done.</p>
+        <p data-en="Source is MIT-licensed on GitHub. Clone, build with Go 1.22+, done. ffmpeg is needed only for format conversion and video merging; mpv only for --play. The extractor is built in." data-ru="Код под MIT на GitHub. Клонируй, собери Go 1.22+, готово. ffmpeg нужен только для конвертации и склейки видео; mpv — только для --play. Экстрактор встроен.">MIT-licensed source on GitHub. Clone, build with Go 1.22+, done. Extractor built in.</p>
         <pre class="codeblock codeblock-center"><code>git clone https://github.com/Andrew1284prod/ytdlp-go.git
 cd ytdlp-go
 go build -ldflags="-s -w" -o ytdlp-go .</code></pre>
         <div class="hero-buttons hero-buttons-center">
-          <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.1/ytdlp-go_linux_amd64" target="_blank" rel="noreferrer"><span data-en="Linux amd64 binary" data-ru="Бинарь Linux amd64">Linux amd64 binary</span><span aria-hidden="true">↓</span></a>
-          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.1/ytdlp-go_linux_arm64" target="_blank" rel="noreferrer"><span data-en="Linux arm64 binary" data-ru="Бинарь Linux arm64">Linux arm64 binary</span><span aria-hidden="true">↓</span></a>
+          <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_amd64" target="_blank" rel="noreferrer"><span data-en="Linux amd64 binary" data-ru="Бинарь Linux amd64">Linux amd64 binary</span><span aria-hidden="true">↓</span></a>
+          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_arm64" target="_blank" rel="noreferrer"><span data-en="Linux arm64 binary" data-ru="Бинарь Linux arm64">Linux arm64 binary</span><span aria-hidden="true">↓</span></a>
           <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer"><span data-en="Repository" data-ru="Репозиторий">Repository</span><span aria-hidden="true">↗</span></a>
         </div>
       </div>

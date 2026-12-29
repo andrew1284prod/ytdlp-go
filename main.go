@@ -20,10 +20,9 @@ import (
 	"time"
 )
 
-const version = "0.3.1"
+const version = "0.4.0"
 
 type config struct {
-	resolver       string // auto|native|ytdlp
 	play           bool
 	audioFormat    string // mp3|m4a|opus|flac|wav|orig
 	audioFormatSet bool
@@ -47,7 +46,7 @@ type config struct {
 	showVersion    bool
 }
 
-var cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+var cfg = config{audioFormat: "mp3", embedMetadata: true}
 
 var stats struct {
 	done    int
@@ -120,6 +119,21 @@ type browseResponse struct {
 				} `json:"tabRenderer"`
 			} `json:"tabs"`
 		} `json:"twoColumnBrowseResultsRenderer"`
+		SingleColumnBrowseResultsRenderer struct {
+			Tabs []struct {
+				TabRenderer struct {
+					Content struct {
+						SectionListRenderer struct {
+							Contents []struct {
+								PlaylistVideoListRenderer struct {
+									Contents []playlistItem `json:"contents"`
+								} `json:"playlistVideoListRenderer"`
+							} `json:"contents"`
+						} `json:"sectionListRenderer"`
+					} `json:"content"`
+				} `json:"tabRenderer"`
+			} `json:"tabs"`
+		} `json:"singleColumnBrowseResultsRenderer"`
 	} `json:"contents"`
 	OnResponseReceivedActions []struct {
 		AppendContinuationItemsAction struct {
@@ -176,7 +190,6 @@ type resolvedTrack struct {
 	Duration int           `json:"duration,omitempty"`
 	ThumbURL string        `json:"thumbnail,omitempty"`
 	Source   string        `json:"source,omitempty"`
-	Visionos bool          `json:"-"`
 	Formats  []audioFormat `json:"formats"`
 }
 
@@ -258,7 +271,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("ytdlp-go - lightweight YouTube downloader in Go: audio or video (own yt-dlp, small)")
+	fmt.Println("ytdlp-go - lightweight YouTube downloader in Go: audio or video, standalone")
 	fmt.Println("usage: ytdlp-go [options] <url|video-id|playlist> ...")
 	fmt.Println("")
 	fmt.Println("A download type is required: pass --audio-format or --video (with")
@@ -292,11 +305,6 @@ func printUsage() {
 	fmt.Println("  -g, --get-url              print stream URL(s) only (video mode: video + audio)")
 	fmt.Println("  -j, --dump-json            print track metadata as JSON")
 	fmt.Println("  -s, --simulate             show what would be downloaded")
-	fmt.Println("")
-	fmt.Println("resolver:")
-	fmt.Println("      --auto                 native Innertube first, yt-dlp fallback (default)")
-	fmt.Println("      --native-only          built-in extractor only (no yt-dlp)")
-	fmt.Println("      --ytdlp-only           resolve via yt-dlp binary")
 	fmt.Println("")
 	fmt.Println("No args: interactive mode (paste links, one per line).")
 	fmt.Println("Examples:")
@@ -335,18 +343,12 @@ func parseArgs(args []string) (inputs []string, help bool, err error) {
 				help = true
 			case "--version":
 				cfg.showVersion = true
-			case "--auto":
-				cfg.resolver = "auto"
-			case "--native-only":
-				cfg.resolver = "native"
-			case "--ytdlp-only":
-				cfg.resolver = "ytdlp"
 			case "--play":
 				cfg.play = true
 			case "--video":
 				cfg.video = true
 			case "--extract-audio":
-				// accepted for yt-dlp compatibility; audio is explicit via --audio-format
+				// accepted as an alias; the type stays explicit via --audio-format
 				cfg.audioFormatSet = true
 			case "--no-extract":
 				cfg.audioFormat = "orig"
@@ -765,40 +767,18 @@ func handleInput(input string) error {
 	return handleVideo(id, "", 0)
 }
 
-func handleVideo(id, fallbackTitle string, playlistIndex int) error {
+func handleVideo(id, hintTitle string, playlistIndex int) error {
 	res, err := resolveTrack(id)
 	if err != nil {
 		return err
 	}
 	if res.Title == "" {
-		res.Title = fallbackTitle
+		res.Title = hintTitle
 	}
 	if res.Title == "" {
 		res.Title = id
 	}
-	err = processResolved(res, playlistIndex)
-	if err == nil || cfg.play || !strings.Contains(err.Error(), "403") {
-		return err
-	}
-	// Download got 403 (format family not downloadable without a token):
-	// re-resolve through the other source once and retry.
-	var res2 *resolvedTrack
-	var err2 error
-	switch {
-	case cfg.resolver == "auto" && res.Source == "native":
-		fmt.Fprintln(os.Stderr, "native download 403, fallback: trying yt-dlp...")
-		res2, err2 = resolveWithYtDlp(id)
-	case res.Source == "yt-dlp" && res.Visionos && cfg.resolver != "native":
-		fmt.Fprintln(os.Stderr, "yt-dlp/visionos download 403, retrying with default yt-dlp clients...")
-		res2, err2 = resolveYtDlpPlain(id)
-	}
-	if err2 != nil || res2 == nil {
-		return err
-	}
-	if res2.Title == "" {
-		res2.Title = res.Title
-	}
-	return processResolved(res2, playlistIndex)
+	return processResolved(res, playlistIndex)
 }
 
 func processResolved(res *resolvedTrack, playlistIndex int) error {
@@ -931,20 +911,7 @@ func processResolved(res *resolvedTrack, playlistIndex int) error {
 // --- Resolvers ---
 
 func resolveTrack(id string) (*resolvedTrack, error) {
-	switch cfg.resolver {
-	case "ytdlp":
-		return resolveWithYtDlp(id)
-	case "native":
-		return resolveNative(id)
-	default: // auto
-		res, err := resolveNative(id)
-		if err == nil {
-			return res, nil
-		}
-		fmt.Fprintln(os.Stderr, "native extract failed:", err)
-		fmt.Fprintln(os.Stderr, "fallback: trying yt-dlp...")
-		return resolveWithYtDlp(id)
-	}
+	return resolveNative(id)
 }
 
 func resolveNative(id string) (*resolvedTrack, error) {
@@ -1066,6 +1033,8 @@ func resolvedFromPlayer(id string, pr *playerResponse) *resolvedTrack {
 	}
 	return res
 }
+
+var innertubeBrowseURL = "https://youtubei.googleapis.com/youtubei/v1/browse?prettyPrint=false&key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w"
 
 var innertubePlayerURLs = []string{
 	"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
@@ -1201,149 +1170,6 @@ func isAudioFormat(f innertubeFormat) bool {
 		return true
 	}
 	return false
-}
-
-// --- yt-dlp resolver ---
-
-type flexString string
-
-func (s *flexString) UnmarshalJSON(b []byte) error {
-	b = bytes.TrimSpace(b)
-	if len(b) > 0 && b[0] == '"' {
-		var str string
-		if err := json.Unmarshal(b, &str); err != nil {
-			return err
-		}
-		*s = flexString(str)
-		return nil
-	}
-	*s = flexString(string(b))
-	return nil
-}
-
-type ytdlpInfo struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	Uploader  string `json:"uploader"`
-	Artist    string `json:"artist"`
-	Duration  int    `json:"duration"`
-	Thumbnail string `json:"thumbnail"`
-	Formats   []struct {
-		FormatID       flexString `json:"format_id"`
-		URL            string     `json:"url"`
-		Ext            string     `json:"ext"`
-		ACodec         string     `json:"acodec"`
-		VCodec         string     `json:"vcodec"`
-		ABR            float64    `json:"abr"`
-		TBR            float64    `json:"tbr"`
-		Filesize       int64      `json:"filesize"`
-		FilesizeApprox int64      `json:"filesize_approx"`
-		Width          int        `json:"width"`
-		Height         int        `json:"height"`
-		FPS            float64    `json:"fps"`
-		FormatNote     string     `json:"format_note"`
-	} `json:"formats"`
-}
-
-// resolveWithYtDlp tries the visionos Innertube client first: its format
-// URLs are served by googlevideo at full speed with bounded ranges, while
-// some other clients' URLs 403 without a PO token. Falls back to yt-dlp's
-// default client mix if visionos yields nothing.
-func resolveWithYtDlp(id string) (*resolvedTrack, error) {
-	res, err := resolveYtDlpMode(id, true)
-	if err == nil && len(res.Formats) > 0 {
-		return res, nil
-	}
-	return resolveYtDlpPlain(id)
-}
-
-func resolveYtDlpPlain(id string) (*resolvedTrack, error) {
-	return resolveYtDlpMode(id, false)
-}
-
-func resolveYtDlpMode(id string, visionos bool) (*resolvedTrack, error) {
-	ytdlp := findYtDlp()
-	if ytdlp == "" {
-		return nil, errors.New("yt-dlp not found (needed as fallback)")
-	}
-	videoURL := "https://www.youtube.com/watch?v=" + id
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	ytArgs := []string{"--no-warnings", "--no-playlist", "-J"}
-	if visionos {
-		ytArgs = append(ytArgs, "--extractor-args", "youtube:player_client=visionos")
-	}
-	ytArgs = append(ytArgs, videoURL)
-	cmd := exec.CommandContext(ctx, ytdlp, ytArgs...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("yt-dlp: %v: %s", err, truncate(strings.TrimSpace(stderr.String()), 300))
-	}
-	var info ytdlpInfo
-	if err := json.Unmarshal(stdout.Bytes(), &info); err != nil {
-		return nil, fmt.Errorf("yt-dlp json: %w", err)
-	}
-	res := &resolvedTrack{
-		ID:       info.ID,
-		Title:    info.Title,
-		Author:   info.Artist,
-		Duration: info.Duration,
-		ThumbURL: info.Thumbnail,
-		Source:   "yt-dlp",
-		Visionos: visionos,
-	}
-	if res.Author == "" {
-		res.Author = info.Uploader
-	}
-	if res.ID == "" {
-		res.ID = id
-	}
-	for _, f := range info.Formats {
-		hasAudio := f.ACodec != "" && f.ACodec != "none"
-		hasVideo := f.VCodec != "" && f.VCodec != "none"
-		if f.URL == "" || (!hasAudio && !hasVideo) {
-			continue
-		}
-		if strings.Contains(strings.ToLower(f.FormatNote), "storyboard") || f.Ext == "mhtml" {
-			continue
-		}
-		abr := int64(f.ABR * 1000)
-		audioOnly := !hasVideo
-		if abr == 0 && audioOnly {
-			abr = int64(f.TBR * 1000)
-		}
-		size := f.Filesize
-		if size == 0 {
-			size = f.FilesizeApprox
-		}
-		res.Formats = append(res.Formats, audioFormat{
-			ID:        string(f.FormatID),
-			URL:       f.URL,
-			Ext:       f.Ext,
-			ACodec:    f.ACodec,
-			VCodec:    f.VCodec,
-			ABRbps:    abr,
-			Size:      size,
-			Width:     f.Width,
-			Height:    f.Height,
-			FPS:       int(f.FPS),
-			AudioOnly: audioOnly,
-		})
-	}
-	if len(res.Formats) == 0 {
-		return nil, errors.New("yt-dlp returned no audio/video formats")
-	}
-	return res, nil
-}
-
-func findYtDlp() string {
-	p, err := exec.LookPath("yt-dlp")
-	if err == nil {
-		return p
-	}
-	return ""
 }
 
 func findFFmpeg() string {
@@ -1820,9 +1646,9 @@ func downloadStream(rawURL, dest string, totalHint int64, label string) error {
 	return fmt.Errorf("download failed after 3 attempts: %w", lastErr)
 }
 
-// downloadOnce fetches the file in bounded Range chunks (10 MiB, like
-// yt-dlp). This matters: googlevideo throttles plain GETs to a crawl and
-// rejects open-ended ranges, while bounded ranges run at full speed.
+// downloadOnce fetches the file in bounded Range chunks (10 MiB). This
+// matters: googlevideo throttles plain GETs to a crawl and rejects
+// open-ended ranges, while bounded ranges run at full speed.
 func downloadOnce(rawURL, dest string, totalHint int64, label string) error {
 	const chunkSize = 10 << 20
 
@@ -2249,7 +2075,7 @@ func sanitizeFilename(s string) string {
 
 // --- Playlists ---
 
-// selectPlaylistItems filters tracks by a yt-dlp style spec: "1-3,5,7-9"
+// selectPlaylistItems filters tracks by a range spec: "1-3,5,7-9"
 // (1-based, inclusive). Items keep playlist order and their Index.
 func selectPlaylistItems(tracks []track, spec string) ([]track, error) {
 	want := map[int]bool{}
@@ -2286,101 +2112,66 @@ func selectPlaylistItems(tracks []track, spec string) ([]track, error) {
 }
 
 func extractPlaylist(playlistID string) ([]track, error) {
-	tracks, err := extractPlaylistNative(playlistID)
-	if err == nil && len(tracks) > 0 {
-		return tracks, nil
-	}
-	if cfg.resolver == "native" {
-		if err != nil {
-			return nil, err
-		}
-		return tracks, nil
-	}
-	// yt-dlp fallback
-	ytTracks, ytErr := extractPlaylistYtDlp(playlistID)
-	if ytErr != nil {
-		if err != nil {
-			return nil, err
-		}
-		return nil, ytErr
-	}
-	return ytTracks, nil
+	return extractPlaylistNative(playlistID)
 }
 
-func extractPlaylistYtDlp(playlistID string) ([]track, error) {
-	ytdlp := findYtDlp()
-	if ytdlp == "" {
-		return nil, errors.New("yt-dlp not found (needed for playlist fallback)")
-	}
-	plURL := "https://www.youtube.com/playlist?list=" + playlistID
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, ytdlp, "--no-warnings", "--flat-playlist", "-J", plURL)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("yt-dlp playlist: %v: %s", err, truncate(strings.TrimSpace(stderr.String()), 300))
-	}
-	var pl struct {
-		Entries []struct {
-			ID    string `json:"id"`
-			Title string `json:"title"`
-			URL   string `json:"url"`
-		} `json:"entries"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &pl); err != nil {
-		return nil, err
-	}
-	var tracks []track
-	seen := map[string]bool{}
-	for _, e := range pl.Entries {
-		id := e.ID
-		if !isVideoID(id) && e.URL != "" {
-			if parsed, err := parseVideoID(e.URL); err == nil {
-				id = parsed
-			}
-		}
-		if !isVideoID(id) || seen[id] {
-			continue
-		}
-		seen[id] = true
-		tracks = append(tracks, track{ID: id, Title: e.Title})
-	}
-	return tracks, nil
-}
-
+// extractPlaylistNative walks the Innertube browse API. The WEB client
+// answers with a two-column layout that carries no playlistVideoListRenderer
+// anymore (verified 2026-12-29); VISIONOS/ANDROID_VR answer with the
+// single-column one. visitorData is captured from the first response and
+// resent, same as in the player resolver.
 func extractPlaylistNative(playlistID string) ([]track, error) {
+	clients := []struct {
+		client map[string]any
+		ua     string
+	}{
+		{map[string]any{"clientName": "VISIONOS", "clientVersion": "1.02", "deviceMake": "Apple", "deviceModel": "RealityDevice17,1", "osName": "visionOS", "osVersion": "26.5.23O471", "hl": "en", "gl": "US"},
+			"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"},
+		{map[string]any{"clientName": "ANDROID_VR", "clientVersion": "1.65.10", "deviceMake": "Oculus", "deviceModel": "Quest 3", "osName": "Android", "osVersion": "12L", "hl": "en", "gl": "US"},
+			"com.google.android.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; en_US)"},
+	}
+	var lastErr error
+	for _, c := range clients {
+		tracks, err := extractPlaylistWithClient(playlistID, c.client, c.ua)
+		if err == nil && len(tracks) > 0 {
+			return tracks, nil
+		}
+		if err != nil {
+			lastErr = err
+		} else {
+			lastErr = errors.New("no tracks found in playlist")
+		}
+	}
+	return nil, lastErr
+}
+
+func extractPlaylistWithClient(playlistID string, client map[string]any, ua string) ([]track, error) {
 	var tracks []track
 	seen := map[string]bool{}
 	continuation := ""
+	visitorData := ""
 
 	for page := 0; page < 50; page++ {
-		var raw []byte
-		var err error
-		if continuation == "" {
-			raw, err = browseRequest(map[string]any{
-				"context": map[string]any{
-					"client": map[string]any{
-						"clientName": "WEB", "clientVersion": "2.20240501.00.00", "hl": "en", "gl": "US",
-					},
-				},
-				"browseId": "VL" + strings.TrimPrefix(playlistID, "VL"),
-			})
-		} else {
-			raw, err = browseRequest(map[string]any{
-				"context": map[string]any{
-					"client": map[string]any{
-						"clientName": "WEB", "clientVersion": "2.20240501.00.00", "hl": "en", "gl": "US",
-					},
-				},
-				"continuation": continuation,
-			})
-		}
+		usedVD := visitorData
+		raw, respVD, err := browsePlaylistPage(client, ua, usedVD, playlistID, continuation)
 		if err != nil {
 			return nil, err
 		}
+		if respVD != "" {
+			visitorData = respVD
+		}
 		items, next := parsePlaylistPage(raw)
+		if len(items) == 0 && continuation == "" && visitorData != usedVD {
+			// First page came back empty without visitorData: retry it with the captured one.
+			raw, respVD, err := browsePlaylistPage(client, ua, visitorData, playlistID, continuation)
+			if err != nil {
+				return nil, err
+			}
+			if respVD != "" {
+				visitorData = respVD
+			}
+			items, next = parsePlaylistPage(raw)
+		}
 		for _, it := range items {
 			id := it.PlaylistVideoRenderer.VideoID
 			if id == "" || seen[id] {
@@ -2401,17 +2192,49 @@ func extractPlaylistNative(playlistID string) ([]track, error) {
 	return tracks, nil
 }
 
-func browseRequest(body map[string]any) ([]byte, error) {
+func browsePlaylistPage(client map[string]any, ua, visitorData, playlistID, continuation string) ([]byte, string, error) {
+	cli := make(map[string]any, len(client)+1)
+	for k, v := range client {
+		cli[k] = v
+	}
+	if visitorData != "" {
+		cli["visitorData"] = visitorData
+	}
+	body := map[string]any{
+		"context": map[string]any{"client": cli},
+	}
+	if continuation == "" {
+		body["browseId"] = "VL" + strings.TrimPrefix(playlistID, "VL")
+	} else {
+		body["continuation"] = continuation
+	}
+	raw, err := browseRequest(body, ua, visitorData)
+	if err != nil {
+		return nil, "", err
+	}
+	var probe struct {
+		ResponseContext struct {
+			VisitorData string `json:"visitorData"`
+		} `json:"responseContext"`
+	}
+	_ = json.Unmarshal(raw, &probe)
+	return raw, probe.ResponseContext.VisitorData, nil
+}
+
+func browseRequest(body map[string]any, ua, visitorData string) ([]byte, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequest("POST", "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false", bytes.NewReader(b))
+	req, err := http.NewRequest("POST", innertubeBrowseURL, bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Mozilla/5.0")
+	req.Header.Set("User-Agent", ua)
+	if visitorData != "" {
+		req.Header.Set("X-Goog-Visitor-Id", visitorData)
+	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -2438,6 +2261,11 @@ func parsePlaylistPage(raw []byte) ([]playlistItem, string) {
 			for _, c := range sec.ItemSectionRenderer.Contents {
 				items = append(items, c.PlaylistVideoListRenderer.Contents...)
 			}
+		}
+	}
+	for _, tab := range br.Contents.SingleColumnBrowseResultsRenderer.Tabs {
+		for _, sec := range tab.TabRenderer.Content.SectionListRenderer.Contents {
+			items = append(items, sec.PlaylistVideoListRenderer.Contents...)
 		}
 	}
 	for _, act := range br.OnResponseReceivedActions {

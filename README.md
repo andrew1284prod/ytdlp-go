@@ -17,7 +17,7 @@ Prebuilt stripped binaries for Linux amd64/arm64 are on the
 [releases page](https://github.com/Andrew1284prod/ytdlp-go/releases):
 
 ```sh
-curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.1/ytdlp-go_linux_amd64
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_amd64
 chmod +x ytdlp-go
 mv ytdlp-go ~/.local/bin/
 ```
@@ -25,8 +25,8 @@ mv ytdlp-go ~/.local/bin/
 Or build from source (Go 1.22+):
 
 Requirements: Go 1.22+ to build. At runtime: `ffmpeg` for audio conversion
-and video merging (not needed for `--audio-format orig`), `yt-dlp` only as
-an optional fallback resolver, `mpv` only for `--play`.
+and video merging (not needed for `--audio-format orig`), `mpv` only for
+`--play`. That is all — the extractor is built in.
 
 ```sh
 git clone https://github.com/andrew1284prod/ytdlp-go.git
@@ -99,7 +99,6 @@ line (the type/quality choice happens once at the start, in a terminal).
 | `-g, --get-url` | print only the stream URL (clean stdout, for scripts) |
 | `-j, --dump-json` | track metadata as JSON |
 | `-s, --simulate` | show what would be downloaded |
-| `--native-only` / `--ytdlp-only` / `--auto` | URL source (default `auto`) |
 
 ## How it works
 
@@ -108,9 +107,8 @@ line (the type/quality choice happens once at the start, in a terminal).
    ANDROID_VR/IOS/ANDROID URLs stop with 403 after roughly the first MiB,
    and WEB answers `UNPLAYABLE`). VISIONOS/ANDROID_VR also need a
    `visitorData` nowadays — the tool captures one from the first player
-   response and retries with it. If native resolution fails, it falls back
-   to the `yt-dlp` binary (VISIONOS client first, then yt-dlp's defaults).
-   With `--native-only`, `yt-dlp` is never invoked.
+   response and retries with it. Playlists are walked with the same browse
+   API. If every client fails, the tool reports that.
 2. **Download.** In bounded 10 MiB Range chunks, with resume from `.part`
    and retries. This matters: plain GETs from googlevideo get throttled to
    a crawl (~100 s for 1.3 MB measured), bounded ranges run at full speed
@@ -122,7 +120,7 @@ line (the type/quality choice happens once at the start, in a terminal).
    sanitized template name. Playlists are numbered `001 - Title`.
 
 On some videos the CDN transiently returns 403 for whole format families —
-the tool then walks to the next format, then to the other source.
+the tool then walks to the next format or video pair.
 
 Exit codes: `0` all ok, `1` something failed, `2` bad flag.
 
@@ -139,7 +137,7 @@ ytdlp-go figures are the **stripped** release build):
 | Peak RAM, downloading the same 3.3 MiB audio track | ~12 MiB | ~73 MiB (Python), ~84 MiB (bundle) |
 | Peak RAM, downloading 360p video (merged) | ~37 MiB | ~72 MiB (Python, measured) |
 | Video quality | highest available up to `--max-height` (1080p download verified end-to-end; 4K format picking verified) | everything, incl. re-encode, subtitles, live |
-| 403 behaviour | walked automatically: next format/pair, then the other source — a hard 403 failure after all retries was rare in testing | depends on client/PO-token; may need player-client args, cookies, impersonation or an update |
+| 403 behaviour | walked automatically: next format or video pair — a hard 403 failure after all retries was rare in testing | depends on client/PO-token; may need player-client args, cookies, impersonation or an update |
 | Startup (`--version` wall time) | ~3 ms | ~0.41 s (Python), ~0.95 s (bundle) |
 | Language & runtime | **Go** — compiled ahead-of-time to one static binary, standard library only; no interpreter, no JS runtime | **Python 3** — interpreter required (or the bundle); some YouTube clients also want a JS runtime (Deno/Node) |
 | Scope | **YouTube only**: audio + video downloads and playlists; nothing else | 1000+ sites, video, subtitles, live, everything |
@@ -152,7 +150,7 @@ RAM/startup/download numbers: median of 5 (startup) / 3 (audio download) /
 (audio) and the same 360p merged download (video). Network timings vary;
 RAM figures were stable across runs. The 403 row reflects the author's
 testing: initial 403s on one format family are common enough, but the
-automatic walk to the next format/pair/source usually lands a servable
+automatic walk to the next format or pair usually lands a servable
 stream, so end users rarely see a hard failure.
 
 ### When to pick which
@@ -161,7 +159,7 @@ stream, so end users rarely see a hard failure.
 want it small: one 6.9 MiB binary with no Python to install, ~12 MiB peak
 RAM on an audio download, ~3 ms startup in scripts, opinionated defaults
 (mp3 into `~/Music`, numbered playlists), and 403s walked automatically
-across formats and sources instead of failing in your face. It also fits
+across formats instead of failing in your face. It also fits
 as a small component inside your own tools, instead of bundling a
 39.5 MiB Python executable for one job.
 
@@ -199,7 +197,7 @@ own risk, only where allowed.
 [странице релизов](https://github.com/Andrew1284prod/ytdlp-go/releases):
 
 ```sh
-curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.3.1/ytdlp-go_linux_amd64
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_amd64
 chmod +x ytdlp-go
 mv ytdlp-go ~/.local/bin/
 ```
@@ -207,8 +205,8 @@ mv ytdlp-go ~/.local/bin/
 Или собери из исходников (Go 1.22+):
 
 Нужно: Go 1.22+ для сборки. В рантайме: `ffmpeg` для конвертации аудио и
-склейки видео (не нужен при `--audio-format orig`), `yt-dlp` только как
-опциональный фолбэк, `mpv` только для `--play`.
+склейки видео (не нужен при `--audio-format orig`), `mpv` только для
+`--play`. И всё — экстрактор встроен.
 
 ```sh
 git clone https://github.com/andrew1284prod/ytdlp-go.git
@@ -280,7 +278,6 @@ go build -ldflags="-s -w" -o ytdlp-go .
 | `-g, --get-url` | только URL потока (stdout чистый, для скриптов) |
 | `-j, --dump-json` | метаданные JSON-ом |
 | `-s, --simulate` | показать, что скачалось бы |
-| `--native-only` / `--ytdlp-only` / `--auto` | источник URL (по умолчанию auto) |
 
 ### Как устроено
 
@@ -289,9 +286,8 @@ go build -ldflags="-s -w" -o ytdlp-go .
    ANDROID останавливаются с 403 примерно после первого мегабайта, а WEB
    отвечает `UNPLAYABLE`). VISIONOS/ANDROID_VR теперь требуют ещё и
    `visitorData` — программа берёт его из первого ответа player API и
-   повторяет запрос с ним. При неудаче нативного резолва — фолбэк на
-   бинарь `yt-dlp` (сначала клиент visionos, потом дефолты yt-dlp).
-   С `--native-only` yt-dlp не вызывается вообще.
+   повторяет запрос с ним. Плейлисты обходятся тем же browse API. Если
+   не сработал ни один клиент, программа так и сообщает.
 2. **Скачивание.** Ограниченными Range-чанками по 10 MiB, с resume по
    `.part` и ретраями. Это важно: простые GET с googlevideo душит до
    черепашьей скорости (~100 с на 1.3 МБ по замеру), а ограниченные
@@ -303,7 +299,7 @@ go build -ldflags="-s -w" -o ytdlp-go .
    шаблону. Плейлисты нумеруются: `001 - Title`.
 
 На части видео CDN транзиентно отдаёт 403 на целые семейства форматов —
-инструмент тогда пробует следующий формат, потом другой источник.
+инструмент тогда пробует следующий формат или пару видео+аудио.
 
 Коды выхода: `0` всё ок, `1` что-то не удалось, `2` плохой флаг.
 
@@ -320,7 +316,7 @@ ytdlp-go — **стрипнутая** релизная сборка):
 | Пик RAM, скачивание того же аудио-трека на 3.3 MiB | ~12 MiB | ~73 MiB (Python), ~84 MiB (бандл) |
 | Пик RAM, скачивание видео 360p (склеенного) | ~37 MiB | ~72 MiB (Python, замерено) |
 | Качество видео | самое высокое доступное до `--max-height` (1080p проверено сквозным скачиванием; выбор 4K проверен) | всё, включая перекодировку, субтитры и live |
-| Поведение при 403 | автоматический обход: следующий формат/пара, потом другой источник — жёсткий отказ после всех попыток в тестах был редок | зависит от клиента/PO-токена; могут понадобиться аргументы player-client, куки, impersonation или обновление |
+| Поведение при 403 | автоматический обход: следующий формат или пара видео+аудио — жёсткий отказ после всех попыток в тестах был редок | зависит от клиента/PO-токена; могут понадобиться аргументы player-client, куки, impersonation или обновление |
 | Старт (`--version`, стеновое время) | ~3 мс | ~0.41 с (Python), ~0.95 с (бандл) |
 | Язык и рантайм | **Go** — компилируется заранее в один статический бинарь, только стандартная библиотека; без интерпретатора и JS-рантайма | **Python 3** — нужен интерпретатор (или бандл); отдельным клиентам YouTube нужен ещё и JS-рантайм (Deno/Node) |
 | Область | **только YouTube**: скачивание аудио и видео, плейлисты; больше ничего | 1000+ сайтов, видео, субтитры, live, всё |
@@ -333,8 +329,8 @@ ytdlp-go — **стрипнутая** релизная сборка):
 обоих инструментов (аудио) и то же склеенное скачивание 360p (видео).
 Сетевые времена плавают; RAM была стабильна от запуска к запуску. Строка
 про 403 — по тестам автора: начальные 403 на одном семействе форматов
-бывают, но автоматический обход на следующий формат/пару/источник обычно
-находит отдаваемый поток, поэтому жёсткий отказ пользователь видит редко.
+бывают, но автоматический обход на следующий формат или пару видео+аудио
+обычно находит отдаваемый поток, поэтому жёсткий отказ пользователь видит редко.
 
 ### Когда что брать
 
@@ -342,7 +338,7 @@ ytdlp-go — **стрипнутая** релизная сборка):
 хотите это маленьким: один бинарь на 6.9 MiB без установки Python,
 ~12 MiB пика RAM на скачивании аудио, ~3 мс старта в скриптах, мнение
 по умолчанию (mp3 в `~/Music`, пронумерованные плейлисты) и 403,
-которые автоматически обходятся по форматам и источникам, а не падают
+которые автоматически обходятся по форматам, а не падают
 вам в лицо. Годится и как мелкий компонент внутрь своих инструментов —
 вместо того чтобы таскать бандл на 39.5 MiB ради одной задачи.
 

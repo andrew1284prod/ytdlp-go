@@ -169,7 +169,7 @@ func TestParseVideoFlags(t *testing.T) {
 	if err != nil || len(inputs) != 1 || !cfg.video || cfg.maxHeight != 720 || cfg.mergeFormat != "mkv" {
 		t.Errorf("video flags: inputs=%v video=%v maxH=%d merge=%q err=%v", inputs, cfg.video, cfg.maxHeight, cfg.mergeFormat, err)
 	}
-	cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+	cfg = config{audioFormat: "mp3", embedMetadata: true}
 	if _, _, err := parseArgs([]string{"--audio-format", "orig", "dQw4w9WgXcQ"}); err != nil || !cfg.audioFormatSet {
 		t.Errorf("audio-format flag must mark explicit choice: err=%v err=%v", cfg.audioFormatSet, err)
 	}
@@ -181,7 +181,7 @@ func TestResolveMissingArgsNonTTY(t *testing.T) {
 	}
 	old := cfg
 	defer func() { cfg = old }()
-	cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+	cfg = config{audioFormat: "mp3", embedMetadata: true}
 	if err := resolveMissingArgs(); err == nil {
 		t.Error("no type argument and no TTY must be a missing-argument error")
 	}
@@ -220,7 +220,7 @@ func TestResolveNativeRetriesWithVisitorData(t *testing.T) {
 	oldURLs, oldCfg := innertubePlayerURLs, cfg
 	defer func() { innertubePlayerURLs, cfg = oldURLs, oldCfg }()
 	innertubePlayerURLs = []string{srv.URL}
-	cfg = config{resolver: "auto", audioFormat: "mp3", embedMetadata: true}
+	cfg = config{audioFormat: "mp3", embedMetadata: true}
 
 	res, err := resolveNative("x")
 	if err != nil {
@@ -231,6 +231,17 @@ func TestResolveNativeRetriesWithVisitorData(t *testing.T) {
 	}
 	if requests != 2 || !sawVDInBody || !sawVDInHeader {
 		t.Errorf("requests=%d vdInBody=%v vdInHeader=%v, want 2/true/true", requests, sawVDInBody, sawVDInHeader)
+	}
+}
+
+func TestParsePlaylistPageSingleColumn(t *testing.T) {
+	raw := []byte(`{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"playlistVideoListRenderer":{"contents":[{"playlistVideoRenderer":{"videoId":"abc12345678","title":{"runs":[{"text":"One"}]}}},{"playlistVideoRenderer":{"videoId":"defgh567890","title":{"runs":[{"text":"Two"}]}}},{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"TOK1"}}}}]}}]}}}}]}}}`)
+	videos, next := parsePlaylistPage(raw)
+	if len(videos) != 2 || videos[0].PlaylistVideoRenderer.VideoID != "abc12345678" || videos[1].PlaylistVideoRenderer.VideoID != "defgh567890" {
+		t.Errorf("videos = %+v, want the 2 fixture entries in order", videos)
+	}
+	if next != "TOK1" {
+		t.Errorf("next = %q, want TOK1", next)
 	}
 }
 
