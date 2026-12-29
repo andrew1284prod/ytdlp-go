@@ -258,7 +258,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("ytdlp-go - audio-first YouTube downloader (own yt-dlp, in Go)")
+	fmt.Println("ytdlp-go - lightweight YouTube downloader in Go: audio or video (own yt-dlp, small)")
 	fmt.Println("usage: ytdlp-go [options] <url|video-id|playlist> ...")
 	fmt.Println("")
 	fmt.Println("A download type is required: pass --audio-format or --video (with")

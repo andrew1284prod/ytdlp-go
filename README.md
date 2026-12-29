@@ -4,12 +4,12 @@
 
 **English** | [Русский](#русский)
 
-An audio-first YouTube downloader in Go — the subset of yt-dlp most people
-actually use: audio and video downloads from YouTube, nothing else. It
-downloads the audio track (or bestvideo+bestaudio for `--video`), converts
-or merges with ffmpeg, writes title/artist tags and puts the file into
-`~/Music`. Small, opinionated, and deliberately *not* yt-dlp — see
-[Why not yt-dlp](#why-not-yt-dlp).
+A lightweight alternative to yt-dlp — **for YouTube only**. It downloads
+audio (mp3/opus/flac/m4a/orig, tagged, into `~/Music`) and video
+(bestvideo+bestaudio merged by stream copy, `--video --max-height N`) from
+YouTube, and nothing else. One static 6.9 MiB Go binary, standard library
+only, no Python. A measured comparison with yt-dlp — including where
+yt-dlp is the better tool — is in [Why not yt-dlp](#why-not-yt-dlp).
 
 ## Get it
 
@@ -104,11 +104,13 @@ line (the type/quality choice happens once at the start, in a terminal).
 ## How it works
 
 1. **Resolve.** The native Innertube extractor asks the player API for a
-   track (VISIONOS client first — its URLs are served at full speed; WEB/IOS
-   answer `UNPLAYABLE`, ANDROID_VR URLs die with 403 after the first MiB).
-   If that fails, it falls back to the `yt-dlp` binary (VISIONOS client
-   first, then yt-dlp's defaults). With `--native-only`, `yt-dlp` is never
-   invoked.
+   track (VISIONOS client first — its URLs are served in full; the
+   ANDROID_VR/IOS/ANDROID URLs stop with 403 after roughly the first MiB,
+   and WEB answers `UNPLAYABLE`). VISIONOS/ANDROID_VR also need a
+   `visitorData` nowadays — the tool captures one from the first player
+   response and retries with it. If native resolution fails, it falls back
+   to the `yt-dlp` binary (VISIONOS client first, then yt-dlp's defaults).
+   With `--native-only`, `yt-dlp` is never invoked.
 2. **Download.** In bounded 10 MiB Range chunks, with resume from `.part`
    and retries. This matters: plain GETs from googlevideo get throttled to
    a crawl (~100 s for 1.3 MB measured), bounded ranges run at full speed
@@ -139,8 +141,9 @@ ytdlp-go figures are the **stripped** release build):
 | Video quality | highest available up to `--max-height` (1080p download verified end-to-end; 4K format picking verified) | everything, incl. re-encode, subtitles, live |
 | 403 behaviour | walked automatically: next format/pair, then the other source — a hard 403 failure after all retries was rare in testing | depends on client/PO-token; may need player-client args, cookies, impersonation or an update |
 | Startup (`--version` wall time) | ~3 ms | ~0.41 s (Python), ~0.95 s (bundle) |
-| Runtime / dependencies | none (static Go); ffmpeg only for conversion | Python 3; ffmpeg for merging/extraction |
-| Scope | YouTube audio (the point) + video on request; nothing else | 1000+ sites, video, subtitles, everything |
+| Language & runtime | **Go** — compiled ahead-of-time to one static binary, standard library only; no interpreter, no JS runtime | **Python 3** — interpreter required (or the bundle); some YouTube clients also want a JS runtime (Deno/Node) |
+| Scope | **YouTube only**: audio + video downloads and playlists; nothing else | 1000+ sites, video, subtitles, live, everything |
+| When YouTube changes the API | one-person project: client-list or `visitorData`-style fixes are manual and can lag | large project: client churn, PO-token machinery and fixes usually land fast |
 | Code shipped | ~2.5k lines, 1 Go file (+ tests) | ~241k lines, 1044 `.py` files (installed package) |
 
 RAM/startup/download numbers: median of 5 (startup) / 3 (audio download) /
@@ -152,9 +155,22 @@ testing: initial 403s on one format family are common enough, but the
 automatic walk to the next format/pair/source usually lands a servable
 stream, so end users rarely see a hard failure.
 
-The philosophy differs too: opinionated defaults (mp3 into `~/Music`,
-numbered playlists) instead of a universal extractor framework. If you
-need 1000+ sites, use yt-dlp — seriously.
+### When to pick which
+
+**Pick ytdlp-go when** all you download is YouTube audio and video and you
+want it small: one 6.9 MiB binary with no Python to install, ~12 MiB peak
+RAM on an audio download, ~3 ms startup in scripts, opinionated defaults
+(mp3 into `~/Music`, numbered playlists), and 403s walked automatically
+across formats and sources instead of failing in your face. It also fits
+as a small component inside your own tools, instead of bundling a
+39.5 MiB Python executable for one job.
+
+**Pick yt-dlp when** you need anything beyond plain YouTube audio/video:
+other sites, subtitles, live streams, re-encoding or postprocessing
+chains, cookies/PO-token edge cases, obscure formats — or when YouTube
+has just broken extraction again and you want the big project's fix
+first. That is most of what the extra 32 MiB and ~60 MiB of RAM buy, and
+for those jobs it is simply the right tool.
 
 The CLI deliberately feels familiar to yt-dlp users (`-o`, `-P`, `-x`,
 `--audio-format`, `--playlist-items`) — inspired by yt-dlp, not affiliated
@@ -170,12 +186,12 @@ own risk, only where allowed.
 
 ## Русский
 
-Аудио-доминирующая скачивалка с YouTube на Go — тот поднабор yt-dlp,
-которым на практике пользуется большинство: аудио и видео с YouTube,
-больше ничего. Качает аудиодорожку (или bestvideo+bestaudio при
-`--video`), при необходимости конвертирует/склеивает ffmpeg-ом, пишет
-теги title/artist и кладёт файл в `~/Music`. Маленькая, с мнением, и
-намеренно *не* yt-dlp — см. [«Почему не yt-dlp»](#почему-не-yt-dlp).
+Лёгкая альтернатива yt-dlp — **только для YouTube**. Качает с YouTube
+аудио (mp3/opus/flac/m4a/orig, с тегами, в `~/Music`) и видео
+(bestvideo+bestaudio, склейка stream copy, `--video --max-height N`) —
+и больше ничего. Один статический бинарь на 6.9 MiB, только стандартная
+библиотека Go, никакого Python. Замеренное сравнение с yt-dlp, включая
+места, где лучше yt-dlp, — в разделе [«Почему не yt-dlp»](#почему-не-yt-dlp).
 
 ### Забрать себе
 
@@ -269,11 +285,13 @@ go build -ldflags="-s -w" -o ytdlp-go .
 ### Как устроено
 
 1. **Резолв.** Нативный Innertube-экстрактор спрашивает player API
-   (клиент VISIONOS первым — его URL отдают на полной скорости; WEB/IOS
-   отвечают `UNPLAYABLE`, URL от ANDROID_VR дохнут с 403 после первого
-   мегабайта). При неудаче — фолбэк на бинарь `yt-dlp` (сначала клиент
-   visionos, потом дефолты yt-dlp). С `--native-only` yt-dlp не вызывается
-   вообще.
+   (клиент VISIONOS первым — его URL отдают файл целиком; ANDROID_VR/IOS/
+   ANDROID останавливаются с 403 примерно после первого мегабайта, а WEB
+   отвечает `UNPLAYABLE`). VISIONOS/ANDROID_VR теперь требуют ещё и
+   `visitorData` — программа берёт его из первого ответа player API и
+   повторяет запрос с ним. При неудаче нативного резолва — фолбэк на
+   бинарь `yt-dlp` (сначала клиент visionos, потом дефолты yt-dlp).
+   С `--native-only` yt-dlp не вызывается вообще.
 2. **Скачивание.** Ограниченными Range-чанками по 10 MiB, с resume по
    `.part` и ретраями. Это важно: простые GET с googlevideo душит до
    черепашьей скорости (~100 с на 1.3 МБ по замеру), а ограниченные
@@ -304,8 +322,9 @@ ytdlp-go — **стрипнутая** релизная сборка):
 | Качество видео | самое высокое доступное до `--max-height` (1080p проверено сквозным скачиванием; выбор 4K проверен) | всё, включая перекодировку, субтитры и live |
 | Поведение при 403 | автоматический обход: следующий формат/пара, потом другой источник — жёсткий отказ после всех попыток в тестах был редок | зависит от клиента/PO-токена; могут понадобиться аргументы player-client, куки, impersonation или обновление |
 | Старт (`--version`, стеновое время) | ~3 мс | ~0.41 с (Python), ~0.95 с (бандл) |
-| Рантайм / зависимости | нет (статический Go); ffmpeg только для конвертации | Python 3; ffmpeg для склейки/извлечения |
-| Область | YouTube: аудио (суть) + видео по запросу; больше ничего | 1000+ сайтов, видео, субтитры, всё |
+| Язык и рантайм | **Go** — компилируется заранее в один статический бинарь, только стандартная библиотека; без интерпретатора и JS-рантайма | **Python 3** — нужен интерпретатор (или бандл); отдельным клиентам YouTube нужен ещё и JS-рантайм (Deno/Node) |
+| Область | **только YouTube**: скачивание аудио и видео, плейлисты; больше ничего | 1000+ сайтов, видео, субтитры, live, всё |
+| Когда YouTube меняет API | проект одного человека: правки списка клиентов и всяких `visitorData` — вручную и могут запаздывать | большой проект: ротация клиентов, PO-токены и фиксы обычно выходят быстро |
 | Код в поставке | ~2.5 тыс. строк, 1 файл Go (+ тесты) | ~241 тыс. строк, 1044 `.py` файла (установленный пакет) |
 
 Цифры RAM/старта/скачивания: медиана из 5 (старт) / 3 (аудио) /
@@ -317,9 +336,22 @@ ytdlp-go — **стрипнутая** релизная сборка):
 бывают, но автоматический обход на следующий формат/пару/источник обычно
 находит отдаваемый поток, поэтому жёсткий отказ пользователь видит редко.
 
-Философия тоже другая: мнение по умолчанию (mp3 в `~/Music`,
-пронумерованные плейлисты) вместо универсального экстракторного
-фреймворка. Нужно 1000+ сайтов — берите yt-dlp, серьёзно.
+### Когда что брать
+
+**Берите ytdlp-go**, если вы качаете только аудио и видео с YouTube и
+хотите это маленьким: один бинарь на 6.9 MiB без установки Python,
+~12 MiB пика RAM на скачивании аудио, ~3 мс старта в скриптах, мнение
+по умолчанию (mp3 в `~/Music`, пронумерованные плейлисты) и 403,
+которые автоматически обходятся по форматам и источникам, а не падают
+вам в лицо. Годится и как мелкий компонент внутрь своих инструментов —
+вместо того чтобы таскать бандл на 39.5 MiB ради одной задачи.
+
+**Берите yt-dlp**, если нужно хоть что-то сверх обычного аудио/видео
+с YouTube: другие сайты, субтитры, live, перекодировка и цепочки
+постобработки, случаи с куками и PO-токенами, экзотические форматы —
+или когда YouTube снова только что сломал экстрактор и нужен фикс
+большого проекта первым. Именно это и покупают лишние ~32 MiB и
+~60 MiB RAM — и для таких задач это просто правильный инструмент.
 
 CLI намеренно знаком пользователям yt-dlp (`-o`, `-P`, `-x`,
 `--audio-format`, `--playlist-items`) — вдохновлено yt-dlp, аффилиации нет.

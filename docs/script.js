@@ -2,8 +2,8 @@
   "use strict";
 
   var TITLES = {
-    en: "ytdlp-go — audio & video YouTube downloader in Go",
-    ru: "ytdlp-go — аудио-скачивалка с YouTube на Go"
+    en: "ytdlp-go — lightweight YouTube audio & video downloader in Go",
+    ru: "ytdlp-go — лёгкая скачивалка аудио и видео с YouTube на Go"
   };
 
   var lang = localStorage.getItem("ab-lang") || "en";

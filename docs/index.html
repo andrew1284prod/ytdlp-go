@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ytdlp-go — audio &amp; video YouTube downloader in Go</title>
-  <meta name="description" content="ytdlp-go is a tiny audio-first YouTube downloader in Go: audio and video downloads, native Innertube resolver, bounded-range downloads, ffmpeg conversion. Inspired by yt-dlp, deliberately not yt-dlp.">
+  <title>ytdlp-go — lightweight YouTube audio &amp; video downloader in Go</title>
+  <meta name="description" content="ytdlp-go is a lightweight, YouTube-only alternative to yt-dlp in Go: audio and video downloads in one 6.9 MiB binary, no Python. Measured RAM/startup comparison — including where yt-dlp wins — on the site and in the README.">
   <link rel="icon" href="assets/logo.svg?v=2" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,9 +37,9 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-text">
-          <p class="eyebrow" data-en="AUDIO-ONLY · YOUTUBE · GO" data-ru="ТОЛЬКО АУДИО · YOUTUBE · GO">AUDIO-ONLY · YOUTUBE · GO</p>
-          <h1 data-en="Just the audio. Nothing else." data-ru="Только аудио. Больше ничего.">Just the audio. Nothing else.</h1>
-          <p class="hero-sub" data-en="A tiny Go program inspired by the yt-dlp idea, built audio-first: paste a link — get a tagged mp3 (or opus, flac, m4a) in your Music folder. Need video? Ask explicitly (--video --max-height 1080) and it downloads and merges both streams. One static binary, zero dependencies, no Python." data-ru="Маленькая программа на Go, вдохновлённая идеей yt-dlp и построенная вокруг аудио: вставляешь ссылку — получаешь mp3 (или opus, flac, m4a) с тегами в папке Музыка. Нужно видео? Попроси явно (--video --max-height 1080) — скачает и склеит оба потока. Один статический бинарь, ноль зависимостей, никакого Python.">A tiny Go program inspired by the yt-dlp idea, built audio-first: link in — tagged mp3 out. Video when you explicitly ask. One static binary, no Python.</p>
+          <p class="eyebrow" data-en="YOUTUBE ONLY · AUDIO + VIDEO · GO" data-ru="ТОЛЬКО YOUTUBE · АУДИО + ВИДЕО · GO">YOUTUBE ONLY · AUDIO + VIDEO · GO</p>
+          <h1 data-en="YouTube audio and video. One small binary." data-ru="Аудио и видео с YouTube. Один маленький бинарь.">YouTube audio and video. One small binary.</h1>
+          <p class="hero-sub" data-en="A lightweight yt-dlp alternative for YouTube only: paste a link — get a tagged mp3 (opus, flac, m4a too) or a merged video file when you ask for one (--video --max-height 1080). One static 6.9 MiB Go binary, zero dependencies, no Python." data-ru="Лёгкая альтернатива yt-dlp только для YouTube: вставляешь ссылку — получаешь mp3 с тегами (opus, flac, m4a тоже) или склеенный файл видео, когда попросишь (--video --max-height 1080). Один статический бинарь на Go, 6.9 MiB, ноль зависимостей, никакого Python.">A lightweight yt-dlp alternative for YouTube only: link in — tagged mp3 or merged video out. One static 6.9 MiB Go binary, no Python.</p>
           <div class="hero-buttons">
             <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer">
               <span data-en="Get the code" data-ru="Код на GitHub">Get the code</span><span aria-hidden="true">↗</span>
@@ -49,7 +49,7 @@
           <div class="hero-stats">
             <div class="stat"><strong>6.9 MiB</strong><span data-en="stripped binary" data-ru="стрипнутый бинарь">stripped binary</span></div>
             <div class="stat"><strong>0</strong><span data-en="dependencies" data-ru="зависимостей">dependencies</span></div>
-            <div class="stat"><strong>6</strong><span data-en="audio outputs" data-ru="аудиоформатов на выход">audio outputs</span></div>
+            <div class="stat"><strong>~12 MiB</strong><span data-en="peak RAM, audio download" data-ru="пик RAM, скачивание аудио">peak RAM, audio download</span></div>
             <div class="stat"><strong>1080p</strong><span data-en="video verified" data-ru="видео проверено">video verified</span></div>
           </div>
         </div>
@@ -78,8 +78,8 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           </article>
           <article class="card">
             <span class="card-icon">♪</span>
-            <h3 data-en="Audio first, video on request" data-ru="Сначала аудио, видео — по запросу">Audio first, video on request</h3>
-            <p data-en="Audio is the default personality: link in, song out. Video exists only behind an explicit --video --max-height flag — never by accident, never silently guessed." data-ru="Аудио — личность по умолчанию: ссылка на входе, песня на выходе. Видео существует только за явным флагом --video --max-height — никогда случайно и никогда молча угаданное.">Audio is the default: link in, song out. Video only behind an explicit --video flag — never guessed.</p>
+            <h3 data-en="Audio and video, never guessed" data-ru="Аудио и видео — без угадайки">Audio and video, never guessed</h3>
+            <p data-en="Both jobs are first-class: an explicit --audio-format for audio, or --video --max-height for a merged video file. Run it in a terminal and it asks; in scripts, a missing type is an error (exit 2), not a silent guess." data-ru="Обе задачи на равных: явный --audio-format для аудио или --video --max-height для склеенного видео. Запустил в терминале — спросит сам; в скриптах отсутствующий тип — ошибка (exit 2), а не молчаливая угадайка.">Audio or video — both explicit: --audio-format, or --video --max-height. Terminal asks, scripts get exit 2.</p>
           </article>
           <article class="card">
             <span class="card-icon">⇄</span>
@@ -113,7 +113,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
           <article class="step">
             <span class="step-num">01</span>
             <h3 data-en="Resolve the stream URL" data-ru="Найти URL потока">Resolve the stream URL</h3>
-            <p data-en="The built-in Innertube extractor asks the player API for the track. The VISIONOS client comes first because its URLs come back direct and downloadable; WEB/IOS answer UNPLAYABLE and ANDROID_VR URLs die after the first megabyte. If native fails, the yt-dlp binary is the fallback — again visionos first, then its defaults." data-ru="Встроенный Innertube-экстрактор спрашивает player API. Клиент VISIONOS стоит первым, потому что его URL приходят прямыми и скачиваемыми; WEB/IOS отвечают UNPLAYABLE, а URL от ANDROID_VR дохнут после первого мегабайта. Не вышло нативно — фолбэком работает бинарь yt-dlp: снова сначала visionos, потом его дефолты.">The built-in Innertube extractor asks the player API (VISIONOS first — direct, downloadable URLs). Native fails? yt-dlp binary is the fallback.</p>
+            <p data-en="The built-in Innertube extractor asks the player API for the track. The VISIONOS client comes first because its URLs serve the whole file; ANDROID_VR/IOS/ANDROID stop with 403 after roughly the first megabyte and WEB answers UNPLAYABLE. VISIONOS also needs a visitorData nowadays — taken from the first player response and retried with. If native fails, the yt-dlp binary is the fallback — again visionos first, then its defaults." data-ru="Встроенный Innertube-экстрактор спрашивает player API. Клиент VISIONOS стоит первым, потому что его URL отдают файл целиком; ANDROID_VR/IOS/ANDROID останавливаются с 403 примерно после первого мегабайта, а WEB отвечает UNPLAYABLE. VISIONOS теперь требует ещё и visitorData — он берётся из первого ответа player API, и запрос повторяется с ним. Не вышло нативно — фолбэком работает бинарь yt-dlp: снова сначала visionos, потом его дефолты.">The built-in Innertube extractor asks the player API (VISIONOS first — URLs serve the whole file; visitorData captured and retried). Native fails? yt-dlp is the fallback.</p>
           </article>
           <article class="step">
             <span class="step-num">02</span>
@@ -133,7 +133,7 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
       <div class="wrap">
         <p class="eyebrow" data-en="WHY NOT YT-DLP" data-ru="ПОЧЕМУ НЕ YT-DLP">WHY NOT YT-DLP</p>
         <h2 data-en="Inspired by yt-dlp. Deliberately not yt-dlp." data-ru="Вдохновлено yt-dlp. Намеренно — не yt-dlp.">Inspired by yt-dlp. Deliberately not yt-dlp.</h2>
-        <p class="section-lead" data-en="yt-dlp handles almost every site and format. This project covers one job: YouTube audio — and video on request — in a single binary, with no Python to install. If you need the universal tool, use yt-dlp." data-ru="yt-dlp умеет почти все сайты и форматы. Этот проект — одна задача: аудио с YouTube, а видео по запросу, — в одном бинаре и без установки Python. Нужен универсальный инструмент — берите yt-dlp.">yt-dlp handles almost every site and format. This project covers one job: YouTube audio — and video on request — in a single binary, no Python.</p>
+        <p class="section-lead" data-en="yt-dlp handles almost every site and format. This project covers one site and two jobs — YouTube audio and video downloads — in a single 6.9 MiB binary, with no Python to install. Below is the honest, measured version of that trade-off; where yt-dlp wins, it says so." data-ru="yt-dlp умеет почти все сайты и форматы. Этот проект — один сайт и две задачи: скачивание аудио и видео с YouTube — в одном бинаре на 6.9 MiB и без установки Python. Ниже — честная замеренная версия этого компромисса; где выигрывает yt-dlp, так и написано.">yt-dlp handles almost every site and format. This project covers one site and two jobs — YouTube audio and video — in one 6.9 MiB binary, no Python. The table below says plainly where each side wins.</p>
         <div class="table-wrap">
           <table class="compare">
             <thead>
@@ -180,14 +180,19 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
                 <td data-en="~0.41 s (Python), ~0.95 s (bundle)" data-ru="~0.41 с (Python), ~0.95 с (бандл)">~0.41 s (Python), ~0.95 s (bundle)</td>
               </tr>
               <tr>
-                <th data-en="Runtime" data-ru="Рантайм">Runtime</th>
-                <td data-en="None — static Go binary" data-ru="Никакого — статический бинарь Go">None — static Go binary</td>
-                <td data-en="Python 3" data-ru="Python 3">Python 3</td>
+                <th data-en="Language &amp; runtime" data-ru="Язык и рантайм">Language &amp; runtime</th>
+                <td data-en="Go — compiled to one static binary, stdlib only; no interpreter, no JS runtime" data-ru="Go — компилируется в один статический бинарь, только stdlib; без интерпретатора и JS-рантайма">Go — compiled, stdlib only; no interpreter, no JS runtime</td>
+                <td data-en="Python 3 — interpreter required (or the bundle); some YouTube clients also want a JS runtime (Deno/Node)" data-ru="Python 3 — нужен интерпретатор (или бандл); отдельным клиентам YouTube нужен ещё и JS-рантайм (Deno/Node)">Python 3 — interpreter (or bundle); some clients also want a JS runtime</td>
               </tr>
               <tr>
                 <th data-en="Scope" data-ru="Область">Scope</th>
-                <td data-en="YouTube: audio (the point) + video on request" data-ru="YouTube: аудио (суть) + видео по запросу">YouTube: audio (the point) + video on request</td>
-                <td data-en="1000+ sites, video, subtitles, everything" data-ru="1000+ сайтов, видео, субтитры, всё">1000+ sites, video, subtitles, everything</td>
+                <td data-en="YouTube only: audio + video downloads and playlists" data-ru="Только YouTube: скачивание аудио и видео, плейлисты">YouTube only: audio + video downloads and playlists</td>
+                <td data-en="1000+ sites, video, subtitles, live, everything" data-ru="1000+ сайтов, видео, субтитры, live, всё">1000+ sites, video, subtitles, live, everything</td>
+              </tr>
+              <tr>
+                <th data-en="When YouTube changes the API" data-ru="Когда YouTube меняет API">When YouTube changes the API</th>
+                <td data-en="One-person project: client-list / visitorData-style fixes are manual and can lag" data-ru="Проект одного человека: правки списка клиентов и visitorData — вручную и могут запаздывать">One-person project: fixes are manual and can lag</td>
+                <td data-en="Large project: client churn, PO-token machinery and fixes usually land fast" data-ru="Большой проект: ротация клиентов, PO-токены и фиксы обычно выходят быстро">Large project: fixes usually land fast</td>
               </tr>
               <tr>
                 <th data-en="Core dependencies" data-ru="Зависимости для работы">Core dependencies</th>
@@ -209,13 +214,26 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
         </div>
         <p class="note" data-en="* Measured Dec 2026 on one machine: peak RSS via getrusage; median of 5 startup runs and 3 download runs of the same 3.3 MiB track; yt-dlp measured as the system Python install (2026.12.06) and the standalone bundle (2026.12.12); ytdlp-go as the stripped build (go build -ldflags=-s -w). Network timings vary; RAM was stable run to run." data-ru="* Замеры — дек. 2026 на одной машине: пик RSS через getrusage; медиана из 5 запусков на старте и 3 скачиваний одного трека на 3.3 MiB; yt-dlp мерялся как системная Python-установка (2026.12.06) и отдельный бандл (2026.12.12); ytdlp-go — стрипнутая сборка (go build -ldflags=-s -w). Сетевые времена плавают; RAM от запуска к запуску стабильна.">* Measured Dec 2026 on one machine: peak RSS via getrusage, median of repeated runs, same 3.3 MiB track; ytdlp-go stripped.</p>
         <p class="note" data-en="The CLI deliberately feels familiar to yt-dlp users — -o, -P, -x, --audio-format, --playlist-items — so the muscle memory transfers. The insides, the scope and the binary are a different animal." data-ru="CLI намеренно знаком пользователям yt-dlp — -o, -P, -x, --audio-format, --playlist-items — мышечная память переносится напрямую. А внутри, по охвату и по бинарю это совсем другой зверь.">The CLI deliberately feels familiar to yt-dlp users (-o, -P, --audio-format…) — the insides are a different animal.</p>
+        <p class="note"><a href="https://github.com/Andrew1284prod/ytdlp-go#why-not-yt-dlp" target="_blank" rel="noreferrer" data-en="Full honest comparison in the README — languages, footprint, universality, and where yt-dlp is simply the better tool ↗" data-ru="Полное честное сравнение в README — языки, жор, универсальность и места, где yt-dlp просто лучше ↗">Full honest comparison in the README — including where yt-dlp wins ↗</a></p>
+        <div class="cards">
+          <article class="card">
+            <span class="card-icon">✓</span>
+            <h3 data-en="Why this one, specifically" data-ru="Зачем именно этот">Why this one, specifically</h3>
+            <p data-en="You only download from YouTube, and you want one small binary with no Python installed, low RAM, millisecond startup in scripts, and 403s handled without babysitting — or a tiny component to embed in your own tool instead of shipping a 39.5 MiB Python bundle for one job." data-ru="Качаешь только с YouTube и нужен один маленький бинарь без установки Python, низкий расход RAM, миллисекундный старт в скриптах и 403 без ручной возни — или крошечный компонент внутрь своего инструмента вместо бандла на 39.5 MiB ради одной задачи.">Only YouTube downloads, one small binary, no Python, low RAM, fast starts, 403s handled — or a tiny component for your own tool instead of a 39.5 MiB bundle.</p>
+          </article>
+          <article class="card">
+            <span class="card-icon">↔</span>
+            <h3 data-en="When yt-dlp is better" data-ru="Где yt-dlp лучше">When yt-dlp is better</h3>
+            <p data-en="Anything beyond plain YouTube audio/video: other sites, subtitles, live streams, re-encoding or postprocessing chains, cookies/PO-token edge cases, obscure formats — and the days right after YouTube breaks extraction, when you want the large project's fix first." data-ru="Всё, что за пределами обычного аудио/видео с YouTube: другие сайты, субтитры, live, перекодировка и постобработка, случаи с куками и PO-токенами, экзотические форматы — и дни сразу после того, как YouTube сломал экстрактор, когда нужен фикс большого проекта первым.">Other sites, subtitles, live, re-encoding chains, cookie/PO-token edge cases — and right after YouTube breaks, when you want the big project's fix first.</p>
+          </article>
+        </div>
       </div>
     </section>
 
     <section id="usage" class="section section-alt">
       <div class="wrap">
         <p class="eyebrow" data-en="USAGE" data-ru="ИСПОЛЬЗОВАНИЕ">USAGE</p>
-        <h2 data-en="Paste link. Get song." data-ru="Вставил ссылку. Получил песню.">Paste link. Get song.</h2>
+        <h2 data-en="Paste link. Get your file." data-ru="Вставил ссылку. Получил файл.">Paste link. Get your file.</h2>
         <pre class="codeblock"><code><span class="tk-dim"># mp3 into ~/Music — type is required, never guessed</span>
 ./ytdlp-go --audio-format mp3 https://www.youtube.com/watch?v=dQw4w9WgXcQ
 
@@ -263,7 +281,7 @@ go build -ldflags="-s -w" -o ytdlp-go .</code></pre>
         <span>ytdlp-go</span>
       </div>
       <p data-en="A personal project. Not affiliated with YouTube or the yt-dlp project. Downloading may violate YouTube's Terms of Service and copyright holders' rights — use at your own risk." data-ru="Личный проект. Не аффилирован с YouTube и проектом yt-dlp. Скачивание может нарушать Условия использования YouTube и права правообладателей — используйте на свой риск.">A personal project. Not affiliated with YouTube or yt-dlp.</p>
-      <p class="footer-mut">MIT · Go · <span data-en="Built because mp3s should not need a framework." data-ru="Собрано потому, что mp3 не нужен фреймворк.">Built because mp3s should not need a framework.</span></p>
+      <p class="footer-mut">MIT · Go · <span data-en="One binary for YouTube audio and video." data-ru="Один бинарь для аудио и видео с YouTube.">One binary for YouTube audio and video.</span></p>
     </div>
   </footer>
 
