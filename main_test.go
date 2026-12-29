@@ -245,6 +245,20 @@ func TestParsePlaylistPageSingleColumn(t *testing.T) {
 	}
 }
 
+func TestDumpPlaylistJSON(t *testing.T) {
+	b, err := dumpPlaylistJSON([]track{
+		{ID: "abc12345678", Title: "One", Duration: 61},
+		{ID: "defgh567890", Title: "Two"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"id":"abc12345678","title":"One","duration":61},{"id":"defgh567890","title":"Two"}]`
+	if string(b) != want {
+		t.Errorf("dump = %s, want %s", b, want)
+	}
+}
+
 func TestExpandTemplateAndOutputPath(t *testing.T) {
 	oldOut, oldDir := cfg.output, cfg.outDir
 	defer func() { cfg.output, cfg.outDir = oldOut, oldDir }()

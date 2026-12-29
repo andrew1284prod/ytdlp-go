@@ -252,6 +252,9 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
 <span class="tk-dim"># listen instead of downloading</span>
 ./ytdlp-go --play &lt;url&gt;
 
+<span class="tk-dim"># playlist entries as JSON, for other tools (players/scripts)</span>
+./ytdlp-go --dump-playlist &lt;playlist-url&gt;
+
 <span class="tk-dim"># no type given? in a terminal it asks; in scripts it exits 2</span></code></pre>
         <p class="note" data-en="No arguments starts an interactive prompt: paste links one per line. Exit codes: 0 all ok, 1 something failed, 2 bad flag — script-friendly." data-ru="Без аргументов — интерактивный промпт: ссылки по одной на строку. Коды выхода: 0 — всё ок, 1 — что-то не удалось, 2 — плохой флаг. Дружелюбно к скриптам.">No arguments = interactive prompt. Exit codes 0/1/2 keep scripts honest.</p>
       </div>
@@ -266,8 +269,8 @@ saved: ~/Music/Rick Astley - Never Gonna Give You Up….m4a
 cd ytdlp-go
 go build -ldflags="-s -w" -o ytdlp-go .</code></pre>
         <div class="hero-buttons hero-buttons-center">
-          <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_amd64" target="_blank" rel="noreferrer"><span data-en="Linux amd64 binary" data-ru="Бинарь Linux amd64">Linux amd64 binary</span><span aria-hidden="true">↓</span></a>
-          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_arm64" target="_blank" rel="noreferrer"><span data-en="Linux arm64 binary" data-ru="Бинарь Linux arm64">Linux arm64 binary</span><span aria-hidden="true">↓</span></a>
+          <a class="btn btn-red" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.1/ytdlp-go_linux_amd64" target="_blank" rel="noreferrer"><span data-en="Linux amd64 binary" data-ru="Бинарь Linux amd64">Linux amd64 binary</span><span aria-hidden="true">↓</span></a>
+          <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.1/ytdlp-go_linux_arm64" target="_blank" rel="noreferrer"><span data-en="Linux arm64 binary" data-ru="Бинарь Linux arm64">Linux arm64 binary</span><span aria-hidden="true">↓</span></a>
           <a class="btn btn-ghost" href="https://github.com/Andrew1284prod/ytdlp-go" target="_blank" rel="noreferrer"><span data-en="Repository" data-ru="Репозиторий">Repository</span><span aria-hidden="true">↗</span></a>
         </div>
       </div>

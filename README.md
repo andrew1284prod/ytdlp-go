@@ -17,7 +17,7 @@ Prebuilt stripped binaries for Linux amd64/arm64 are on the
 [releases page](https://github.com/Andrew1284prod/ytdlp-go/releases):
 
 ```sh
-curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_amd64
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.1/ytdlp-go_linux_amd64
 chmod +x ytdlp-go
 mv ytdlp-go ~/.local/bin/
 ```
@@ -98,6 +98,7 @@ line (the type/quality choice happens once at the start, in a terminal).
 | `-F, --list-formats` | list audio formats |
 | `-g, --get-url` | print only the stream URL (clean stdout, for scripts) |
 | `-j, --dump-json` | track metadata as JSON |
+| `--dump-playlist` | playlist (or single video) entries as a JSON array: `id`, `title`, `duration` |
 | `-s, --simulate` | show what would be downloaded |
 
 ## How it works
@@ -197,7 +198,7 @@ own risk, only where allowed.
 [странице релизов](https://github.com/Andrew1284prod/ytdlp-go/releases):
 
 ```sh
-curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.0/ytdlp-go_linux_amd64
+curl -L -o ytdlp-go https://github.com/Andrew1284prod/ytdlp-go/releases/download/v0.4.1/ytdlp-go_linux_amd64
 chmod +x ytdlp-go
 mv ytdlp-go ~/.local/bin/
 ```
@@ -277,6 +278,7 @@ go build -ldflags="-s -w" -o ytdlp-go .
 | `-F, --list-formats` | список аудиоформатов |
 | `-g, --get-url` | только URL потока (stdout чистый, для скриптов) |
 | `-j, --dump-json` | метаданные JSON-ом |
+| `--dump-playlist` | элементы плейлиста (или одного видео) JSON-массивом: `id`, `title`, `duration` |
 | `-s, --simulate` | показать, что скачалось бы |
 
 ### Как устроено

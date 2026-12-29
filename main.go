@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const version = "0.4.0"
+const version = "0.4.1"
 
 type config struct {
 	play           bool
@@ -42,6 +42,7 @@ type config struct {
 	listFormats    bool
 	getURL         bool
 	dumpJSON       bool
+	dumpPlaylist   bool
 	simulate       bool
 	showVersion    bool
 }
@@ -150,6 +151,7 @@ type playlistItem struct {
 				Text string `json:"text"`
 			} `json:"runs"`
 		} `json:"title"`
+		LengthSeconds string `json:"lengthSeconds"`
 	} `json:"playlistVideoRenderer"`
 	ContinuationItemRenderer struct {
 		ContinuationEndpoint struct {
@@ -161,9 +163,24 @@ type playlistItem struct {
 }
 
 type track struct {
-	ID    string
-	Title string
-	Index int // 1-based position in playlist, 0 if unknown
+	ID       string
+	Title    string
+	Duration int // seconds, 0 if unknown
+	Index    int // 1-based position in playlist, 0 if unknown
+}
+
+type playlistDumpEntry struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Duration int    `json:"duration,omitempty"`
+}
+
+func dumpPlaylistJSON(tracks []track) ([]byte, error) {
+	out := make([]playlistDumpEntry, 0, len(tracks))
+	for _, tr := range tracks {
+		out = append(out, playlistDumpEntry{ID: tr.ID, Title: tr.Title, Duration: tr.Duration})
+	}
+	return json.Marshal(out)
 }
 
 // --- Normalized resolved track ---
@@ -304,6 +321,7 @@ func printUsage() {
 	fmt.Println("  -F, --list-formats         list formats and exit")
 	fmt.Println("  -g, --get-url              print stream URL(s) only (video mode: video + audio)")
 	fmt.Println("  -j, --dump-json            print track metadata as JSON")
+	fmt.Println("      --dump-playlist        print playlist entries as JSON (id/title/duration) and exit")
 	fmt.Println("  -s, --simulate             show what would be downloaded")
 	fmt.Println("")
 	fmt.Println("No args: interactive mode (paste links, one per line).")
@@ -431,6 +449,8 @@ func parseArgs(args []string) (inputs []string, help bool, err error) {
 				cfg.getURL = true
 			case "--dump-json":
 				cfg.dumpJSON = true
+			case "--dump-playlist":
+				cfg.dumpPlaylist = true
 			case "--simulate":
 				cfg.simulate = true
 			default:
@@ -568,7 +588,7 @@ func audioBitrateKbps() (int, error) {
 // downloads. Without them: prompt in a terminal, refuse in scripts
 // (stdin is not a TTY) with a missing-argument error instead of guessing.
 func resolveMissingArgs() error {
-	if cfg.listFormats || cfg.getURL || cfg.dumpJSON || cfg.simulate || cfg.play {
+	if cfg.listFormats || cfg.getURL || cfg.dumpJSON || cfg.dumpPlaylist || cfg.simulate || cfg.play {
 		return nil
 	}
 	needType := !cfg.video && !cfg.audioFormatSet
@@ -729,7 +749,9 @@ func promptChoice(title string, options []string, def int) (int, error) {
 
 func handleInput(input string) error {
 	if pid, ok := parsePlaylistID(input); ok && !cfg.noPlaylist {
-		fmt.Println("[playlist]", pid)
+		if !cfg.dumpPlaylist {
+			fmt.Println("[playlist]", pid)
+		}
 		tracks, err := extractPlaylist(pid)
 		if err != nil {
 			return err
@@ -745,6 +767,15 @@ func handleInput(input string) error {
 		}
 		if len(tracks) == 0 {
 			return errors.New("no tracks found in playlist")
+		}
+		if cfg.dumpPlaylist {
+			b, err := dumpPlaylistJSON(tracks)
+			if err != nil {
+				return err
+			}
+			fmt.Println(string(b))
+			stats.done++
+			return nil
 		}
 		fmt.Printf("found %d tracks\n", len(tracks))
 		for i, tr := range tracks {
@@ -763,6 +794,19 @@ func handleInput(input string) error {
 	id, err := parseVideoID(input)
 	if err != nil {
 		return err
+	}
+	if cfg.dumpPlaylist {
+		res, err := resolveTrack(id)
+		if err != nil {
+			return err
+		}
+		b, err := dumpPlaylistJSON([]track{{ID: res.ID, Title: res.Title, Duration: res.Duration}})
+		if err != nil {
+			return err
+		}
+		fmt.Println(string(b))
+		stats.done++
+		return nil
 	}
 	return handleVideo(id, "", 0)
 }
@@ -2182,7 +2226,8 @@ func extractPlaylistWithClient(playlistID string, client map[string]any, ua stri
 			if len(it.PlaylistVideoRenderer.Title.Runs) > 0 {
 				title = it.PlaylistVideoRenderer.Title.Runs[0].Text
 			}
-			tracks = append(tracks, track{ID: id, Title: title})
+			dur, _ := strconv.Atoi(it.PlaylistVideoRenderer.LengthSeconds)
+			tracks = append(tracks, track{ID: id, Title: title, Duration: dur})
 		}
 		if next == "" || len(items) == 0 {
 			break
